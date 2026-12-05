@@ -14,27 +14,30 @@ export class InventoryService {
     private readonly pricingService: PricingService,
   ) {}
 
-  createLot(input: CreateInventoryLotInput): InventoryLot {
+  createLot(input: CreateInventoryLotInput): Promise<InventoryLot> {
     return this.inventoryRepository.create(input);
   }
 
-  listLots(options: ListLotsOptions = {}): InventoryLot[] {
+  listLots(options: ListLotsOptions = {}): Promise<InventoryLot[]> {
     return this.inventoryRepository.list(options);
   }
 
-  getLot(id: number): InventoryLot {
+  getLot(id: number): Promise<InventoryLot> {
     return this.inventoryRepository.getById(id);
   }
 
-  updateLot(id: number, input: Parameters<InventoryRepository["update"]>[1]): InventoryLot {
+  updateLot(
+    id: number,
+    input: Parameters<InventoryRepository["update"]>[1],
+  ): Promise<InventoryLot> {
     return this.inventoryRepository.update(id, input);
   }
 
-  deleteLot(id: number): void {
-    this.inventoryRepository.delete(id);
+  deleteLot(id: number): Promise<void> {
+    return this.inventoryRepository.delete(id);
   }
 
   async refreshLotPrice(id: number): Promise<InventoryLot> {
-    return this.pricingService.refreshLotPrice(this.getLot(id));
+    return this.pricingService.refreshLotPrice(await this.getLot(id));
   }
 }

@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { createTestDatabase } from "../db/connection";
-import { runMigrations } from "../db/migrations";
+import { createTestDatabase } from "./testDatabase";
 import { SettingsRepository } from "../repositories/settingsRepository";
 import { SettingsService } from "../services/settingsService";
 
 describe("settings service", () => {
-  it("seeds and returns default settings", () => {
-    const db = createTestDatabase();
-    runMigrations(db);
+  it("seeds and returns default settings", async () => {
+    const db = await createTestDatabase();
     const service = new SettingsService(new SettingsRepository(db));
 
-    expect(service.getSettings()).toMatchObject({
+    expect(await service.getSettings()).toMatchObject({
       default_multiplier: "50",
       price_refresh_hours: "24",
       default_language: "en",
@@ -21,18 +19,17 @@ describe("settings service", () => {
     });
   });
 
-  it("persists settings updates", () => {
-    const db = createTestDatabase();
-    runMigrations(db);
+  it("persists settings updates", async () => {
+    const db = await createTestDatabase();
     const service = new SettingsService(new SettingsRepository(db));
 
-    service.updateSettings({
+    await service.updateSettings({
       default_multiplier: "60",
       theme: "dark",
       price_refresh_hours: "48",
     });
 
-    expect(service.getSettings()).toMatchObject({
+    expect(await service.getSettings()).toMatchObject({
       default_multiplier: "60",
       theme: "dark",
       price_refresh_hours: "48",

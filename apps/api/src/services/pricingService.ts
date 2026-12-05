@@ -39,7 +39,7 @@ export class PricingService {
       });
 
       if (result.marketPriceUsd === null) {
-        this.priceHistoryRepository.create({
+        await this.priceHistoryRepository.create({
           inventoryLotId: lot.id,
           provider: this.priceProvider.provider,
           providerLabel: this.priceProvider.providerLabel,
@@ -54,7 +54,7 @@ export class PricingService {
           errorMessage: result.errorMessage ?? "No price available",
         });
 
-        return this.inventoryRepository.updatePricing({
+        return await this.inventoryRepository.updatePricing({
           id: lot.id,
           marketPriceUsd: null,
           suggestedPricePhp: null,
@@ -67,7 +67,7 @@ export class PricingService {
         lot.multiplier,
       );
 
-      this.priceHistoryRepository.create({
+      await this.priceHistoryRepository.create({
         inventoryLotId: lot.id,
         provider: this.priceProvider.provider,
         providerLabel: this.priceProvider.providerLabel,
@@ -82,7 +82,7 @@ export class PricingService {
         errorMessage: null,
       });
 
-      return this.inventoryRepository.updatePricing({
+      return await this.inventoryRepository.updatePricing({
         id: lot.id,
         marketPriceUsd: result.marketPriceUsd,
         suggestedPricePhp: suggested.rounded,
@@ -92,7 +92,7 @@ export class PricingService {
       const message =
         error instanceof Error ? error.message : "Unknown pricing provider error";
 
-      this.priceHistoryRepository.create({
+      await this.priceHistoryRepository.create({
         inventoryLotId: lot.id,
         provider: this.priceProvider.provider,
         providerLabel: this.priceProvider.providerLabel,
@@ -107,7 +107,7 @@ export class PricingService {
         errorMessage: message,
       });
 
-      return this.inventoryRepository.updatePricing({
+      return await this.inventoryRepository.updatePricing({
         id: lot.id,
         marketPriceUsd: null,
         suggestedPricePhp: null,

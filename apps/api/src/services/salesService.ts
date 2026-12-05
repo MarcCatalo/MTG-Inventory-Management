@@ -12,9 +12,10 @@ export class SalesService {
     return this.salesRepository.list();
   }
 
-  createSale(input: CreateSaleInput) {
-    const items = input.items.map((item) => {
-      const lot = this.inventoryRepository.getById(item.inventoryLotId);
+  async createSale(input: CreateSaleInput) {
+    const items = [];
+    for (const item of input.items) {
+      const lot = await this.inventoryRepository.getById(item.inventoryLotId);
       if (item.qtySold > lot.qty) {
         throw new Error(`Cannot sell ${item.qtySold}; only ${lot.qty} available`);
       }
@@ -25,7 +26,7 @@ export class SalesService {
         item.qtySold,
       );
 
-      return {
+      items.push({
         inventoryLotId: lot.id,
         cardName: lot.cardName,
         setCode: lot.setCode,
@@ -39,10 +40,11 @@ export class SalesService {
         actualSellPricePhpPerCopy: item.actualSellPricePhpPerCopy,
         realizedPnlPhp,
         notes: item.notes ?? null,
-      };
-    });
+      });
+    }
 
-    const sale = this.salesRepository.create({
+    // Inserts the sale and decrements stock atomically.
+    return this.salesRepository.create({
       sellDate: input.sellDate,
       buyerOrChannel: input.buyerOrChannel ?? null,
       notes: input.notes ?? null,
@@ -57,12 +59,5 @@ export class SalesService {
       realizedPnlPhp: items.reduce((sum, item) => sum + item.realizedPnlPhp, 0),
       items,
     });
-
-    for (const item of items) {
-      const lot = this.inventoryRepository.getById(item.inventoryLotId);
-      this.inventoryRepository.update(lot.id, { qty: lot.qty - item.qtySold });
-    }
-
-    return sale;
   }
 }

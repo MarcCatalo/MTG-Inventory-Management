@@ -1,54 +1,65 @@
 import { createInventoryLotSchema } from "@mtg-inventory/shared";
 import { Router } from "express";
+import { asyncHandler } from "../http/asyncHandler";
 import type { InventoryService } from "../services/inventoryService";
 
 export function inventoryRoutes(inventoryService: InventoryService): Router {
   const router = Router();
 
-  router.get("/inventory", (request, response) => {
-    response.json({
-      lots: inventoryService.listLots({
-        includeSoldOut: request.query.includeSoldOut === "true",
-      }),
-    });
-  });
+  router.get(
+    "/inventory",
+    asyncHandler(async (request, response) => {
+      response.json({
+        lots: await inventoryService.listLots({
+          includeSoldOut: request.query.includeSoldOut === "true",
+        }),
+      });
+    }),
+  );
 
-  router.post("/inventory", async (request, response, next) => {
-    try {
+  router.post(
+    "/inventory",
+    asyncHandler(async (request, response) => {
       const input = createInventoryLotSchema.parse(request.body);
-      const lot = inventoryService.createLot(input);
+      const lot = await inventoryService.createLot(input);
       response.status(201).json({
         lot: await inventoryService.refreshLotPrice(lot.id),
       });
-    } catch (error) {
-      next(error);
-    }
-  });
+    }),
+  );
 
-  router.get("/inventory/:id", (request, response) => {
-    response.json({ lot: inventoryService.getLot(Number(request.params.id)) });
-  });
+  router.get(
+    "/inventory/:id",
+    asyncHandler(async (request, response) => {
+      response.json({ lot: await inventoryService.getLot(Number(request.params.id)) });
+    }),
+  );
 
-  router.patch("/inventory/:id", (request, response) => {
-    response.json({
-      lot: inventoryService.updateLot(Number(request.params.id), request.body),
-    });
-  });
+  router.patch(
+    "/inventory/:id",
+    asyncHandler(async (request, response) => {
+      response.json({
+        lot: await inventoryService.updateLot(Number(request.params.id), request.body),
+      });
+    }),
+  );
 
-  router.delete("/inventory/:id", (request, response) => {
-    inventoryService.deleteLot(Number(request.params.id));
-    response.status(204).send();
-  });
+  router.delete(
+    "/inventory/:id",
+    asyncHandler(async (request, response) => {
+      await inventoryService.deleteLot(Number(request.params.id));
+      response.status(204).send();
+    }),
+  );
 
-  router.post("/inventory/:id/refresh-price", async (request, response, next) => {
-    try {
+  router.post(
+    "/inventory/:id/refresh-price",
+    asyncHandler(async (request, response) => {
       response.json({
         lot: await inventoryService.refreshLotPrice(Number(request.params.id)),
       });
-    } catch (error) {
-      next(error);
-    }
-  });
+    }),
+  );
 
   return router;
 }

@@ -1,5 +1,6 @@
 import type { PriceProvider } from "@mtg-inventory/shared";
-import type { SqliteDatabase } from "../db/connection";
+import { firstRow, type Db } from "../db/connection";
+import { NOW_UTC_TEXT } from "./inventoryRepository";
 
 export interface PriceHistoryEntry {
   id: number;
@@ -34,70 +35,48 @@ interface PriceHistoryRow {
 }
 
 export class PriceHistoryRepository {
-  constructor(private readonly db: SqliteDatabase) {}
+  constructor(private readonly db: Db) {}
 
-  create(input: Omit<PriceHistoryEntry, "id" | "fetchedAt"> & { fetchedAt?: string }) {
-    const result = this.db
-      .prepare(
-        `
-          INSERT INTO price_history (
-            inventory_lot_id,
-            provider,
-            provider_label,
-            price_metric,
-            market_price_usd,
-            multiplier_used,
-            suggested_price_php_raw,
-            suggested_price_php_rounded,
-            foil_type,
-            fetched_at,
-            status,
-            error_message
-          ) VALUES (
-            @inventoryLotId,
-            @provider,
-            @providerLabel,
-            @priceMetric,
-            @marketPriceUsd,
-            @multiplierUsed,
-            @suggestedPricePhpRaw,
-            @suggestedPricePhpRounded,
-            @foilType,
-            COALESCE(@fetchedAt, CURRENT_TIMESTAMP),
-            @status,
-            @errorMessage
-          )
-        `,
-      )
-      .run({
-        ...input,
-        errorMessage: input.errorMessage ?? null,
-        fetchedAt: input.fetchedAt ?? null,
-      });
+  async create(
+    input: Omit<PriceHistoryEntry, "id" | "fetchedAt"> & { fetchedAt?: string },
+  ): Promise<PriceHistoryEntry> {
+    const rows = await this.db.query<PriceHistoryRow>(
+      `
+        INSERT INTO price_history (
+          inventory_lot_id, provider, provider_label, price_metric,
+          market_price_usd, multiplier_used, suggested_price_php_raw,
+          suggested_price_php_rounded, foil_type, fetched_at, status, error_message
+        ) VALUES (
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, COALESCE($10, ${NOW_UTC_TEXT}), $11, $12
+        )
+        RETURNING *
+      `,
+      [
+        input.inventoryLotId,
+        input.provider,
+        input.providerLabel,
+        input.priceMetric,
+        input.marketPriceUsd,
+        input.multiplierUsed,
+        input.suggestedPricePhpRaw,
+        input.suggestedPricePhpRounded,
+        input.foilType,
+        input.fetchedAt ?? null,
+        input.status,
+        input.errorMessage ?? null,
+      ],
+    );
 
-    return this.getById(Number(result.lastInsertRowid));
+    return mapPriceHistoryRow(firstRow(rows, "Inserted price history entry"));
   }
 
-  listForLot(inventoryLotId: number): PriceHistoryEntry[] {
-    const rows = this.db
-      .prepare(
-        "SELECT * FROM price_history WHERE inventory_lot_id = ? ORDER BY fetched_at DESC, id DESC",
-      )
-      .all(inventoryLotId) as PriceHistoryRow[];
+  async listForLot(inventoryLotId: number): Promise<PriceHistoryEntry[]> {
+    const rows = await this.db.query<PriceHistoryRow>(
+      "SELECT * FROM price_history WHERE inventory_lot_id = $1 ORDER BY fetched_at DESC, id DESC",
+      [inventoryLotId],
+    );
 
     return rows.map(mapPriceHistoryRow);
-  }
-
-  private getById(id: number): PriceHistoryEntry {
-    const row = this.db
-      .prepare("SELECT * FROM price_history WHERE id = ?")
-      .get(id) as PriceHistoryRow | undefined;
-
-    if (!row) {
-      throw new Error(`Price history entry ${id} was not found`);
-    }
-
-    return mapPriceHistoryRow(row);
   }
 }
 

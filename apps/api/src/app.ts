@@ -1,6 +1,6 @@
 import cors from "cors";
 import express from "express";
-import type { SqliteDatabase } from "./db/connection";
+import type { Db } from "./db/connection";
 import { ScryfallClient } from "./providers/scryfallClient";
 import { InventoryRepository } from "./repositories/inventoryRepository";
 import { PriceHistoryRepository } from "./repositories/priceHistoryRepository";
@@ -17,7 +17,7 @@ import { PricingService } from "./services/pricingService";
 import { SalesService } from "./services/salesService";
 import { SettingsService } from "./services/settingsService";
 
-export function createApp(db: SqliteDatabase) {
+export function createApp(db: Db) {
   const app = express();
   const settingsService = new SettingsService(new SettingsRepository(db));
   const inventoryRepository = new InventoryRepository(db);

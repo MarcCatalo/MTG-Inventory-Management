@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { CreateInventoryLotInput } from "@mtg-inventory/shared";
-import { createTestDatabase } from "../db/connection";
-import { runMigrations } from "../db/migrations";
+import { createTestDatabase } from "./testDatabase";
 import { InventoryRepository } from "../repositories/inventoryRepository";
 import { PriceHistoryRepository } from "../repositories/priceHistoryRepository";
 import { InventoryService } from "../services/inventoryService";
@@ -31,9 +30,8 @@ const baseLotInput: CreateInventoryLotInput = {
   notes: "first lot",
 };
 
-function createServices(provider: CardPriceProvider) {
-  const db = createTestDatabase();
-  runMigrations(db);
+async function createServices(provider: CardPriceProvider) {
+  const db = await createTestDatabase();
   const inventoryRepository = new InventoryRepository(db);
   const priceHistoryRepository = new PriceHistoryRepository(db);
   const pricingService = new PricingService(
@@ -53,11 +51,11 @@ function createServices(provider: CardPriceProvider) {
 }
 
 describe("inventory lots and price snapshots", () => {
-  it("creates separate acquisition lots with PHP buy price per copy", () => {
-    const { inventoryService } = createServices(new MissingPriceProvider());
+  it("creates separate acquisition lots with PHP buy price per copy", async () => {
+    const { inventoryService } = await createServices(new MissingPriceProvider());
 
-    const first = inventoryService.createLot(baseLotInput);
-    const second = inventoryService.createLot({
+    const first = await inventoryService.createLot(baseLotInput);
+    const second = await inventoryService.createLot({
       ...baseLotInput,
       buyPricePhpPerCopy: 150,
       purchaseDate: "2026-05-20",
@@ -67,17 +65,17 @@ describe("inventory lots and price snapshots", () => {
     expect(first.id).not.toBe(second.id);
     expect(first.buyPricePhpPerCopy).toBe(120);
     expect(second.buyPricePhpPerCopy).toBe(150);
-    expect(inventoryService.listLots({ includeSoldOut: true })).toHaveLength(2);
+    expect(await inventoryService.listLots({ includeSoldOut: true })).toHaveLength(2);
   });
 
   it("stores missing Scryfall price snapshots without treating missing price as zero", async () => {
-    const { inventoryService, priceHistoryRepository } = createServices(
+    const { inventoryService, priceHistoryRepository } = await createServices(
       new MissingPriceProvider(),
     );
-    const lot = inventoryService.createLot(baseLotInput);
+    const lot = await inventoryService.createLot(baseLotInput);
 
     const refreshed = await inventoryService.refreshLotPrice(lot.id);
-    const history = priceHistoryRepository.listForLot(lot.id);
+    const history = await priceHistoryRepository.listForLot(lot.id);
 
     expect(refreshed.marketPriceUsd).toBeNull();
     expect(refreshed.suggestedPricePhp).toBeNull();
@@ -92,13 +90,13 @@ describe("inventory lots and price snapshots", () => {
   });
 
   it("refreshes price history with raw and rounded PHP values", async () => {
-    const { inventoryService, priceHistoryRepository } = createServices(
+    const { inventoryService, priceHistoryRepository } = await createServices(
       new FixedPriceProvider(6.25),
     );
-    const lot = inventoryService.createLot(baseLotInput);
+    const lot = await inventoryService.createLot(baseLotInput);
 
     const refreshed = await inventoryService.refreshLotPrice(lot.id);
-    const history = priceHistoryRepository.listForLot(lot.id);
+    const history = await priceHistoryRepository.listForLot(lot.id);
 
     expect(refreshed.marketPriceUsd).toBe(6.25);
     expect(refreshed.suggestedPricePhp).toBe(360);

@@ -1,27 +1,24 @@
-import type { SqliteDatabase } from "../db/connection";
+import type { Db } from "../db/connection";
 
 export class SettingsRepository {
-  constructor(private readonly db: SqliteDatabase) {}
+  constructor(private readonly db: Db) {}
 
-  getAll(): Record<string, string> {
-    const rows = this.db
-      .prepare("SELECT key, value FROM settings ORDER BY key")
-      .all() as Array<{ key: string; value: string }>;
+  async getAll(): Promise<Record<string, string>> {
+    const rows = await this.db.query<{ key: string; value: string }>(
+      "SELECT key, value FROM settings ORDER BY key",
+    );
 
     return Object.fromEntries(rows.map((row) => [row.key, row.value]));
   }
 
-  update(values: Record<string, string>): void {
-    const statement = this.db.prepare(
-      "INSERT INTO settings (key, value) VALUES (@key, @value) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-    );
-
-    const updateMany = this.db.transaction(() => {
+  async update(values: Record<string, string>): Promise<void> {
+    await this.db.transaction(async (tx) => {
       for (const [key, value] of Object.entries(values)) {
-        statement.run({ key, value });
+        await tx.query(
+          "INSERT INTO settings (key, value) VALUES ($1, $2) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
+          [key, value],
+        );
       }
     });
-
-    updateMany();
   }
 }

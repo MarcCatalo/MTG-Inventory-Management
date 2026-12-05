@@ -4,14 +4,14 @@ import type { SettingsRepository } from "../repositories/settingsRepository";
 export class SettingsService {
   constructor(private readonly settingsRepository: SettingsRepository) {}
 
-  getSettings(): Settings {
-    return settingsSchema.parse(this.settingsRepository.getAll());
+  async getSettings(): Promise<Settings> {
+    return settingsSchema.parse(await this.settingsRepository.getAll());
   }
 
-  updateSettings(values: Partial<Settings>): Settings {
-    const current = this.getSettings();
+  async updateSettings(values: Partial<Settings>): Promise<Settings> {
+    const current = await this.getSettings();
     const next = settingsSchema.parse({ ...current, ...values });
-    this.settingsRepository.update(next);
+    await this.settingsRepository.update(next);
     return this.getSettings();
   }
 }
