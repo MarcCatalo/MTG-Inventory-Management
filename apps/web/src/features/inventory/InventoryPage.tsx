@@ -227,17 +227,30 @@ export function InventoryPage({ refreshKey }: InventoryPageProps) {
   }
 
   return (
-    <div className="content-stack page-motion">
-      <section className="summary-grid" aria-label="Inventory summary">
-        <Metric label="Active Lots" value={String(metrics.activeLots)} />
-        <Metric label="Total Copies" value={String(metrics.totalCopies)} />
-        <Metric label="Bought Cost" value={formatPhp(metrics.buyCost)} />
-        <Metric label="Portfolio Value" value={formatPhp(metrics.portfolio)} />
-        <Metric label="Unrealized P&L" value={formatSignedPhp(metrics.unrealized)} />
-        <Metric label="Realized P&L" value={formatSignedPhp(metrics.realized)} tone="neutral" />
+    <div className="content-stack inventory-dashboard page-motion">
+      <section className="panel inventory-overview" aria-label="Inventory summary">
+        <div className="inventory-overview-main">
+          <span className="eyebrow">Inventory value</span>
+          <strong>{formatPhp(metrics.portfolio)}</strong>
+          <p>
+            {metrics.activeLots} active lots with {metrics.totalCopies} total copies ready for pricing,
+            sale logging, or customer availability.
+          </p>
+        </div>
+        <div className="inventory-metrics">
+          <Metric label="Active Lots" value={String(metrics.activeLots)} />
+          <Metric label="Total Copies" value={String(metrics.totalCopies)} />
+          <Metric label="Bought Cost" value={formatPhp(metrics.buyCost)} />
+          <Metric label="Unrealized P&L" value={formatSignedPhp(metrics.unrealized)} />
+          <Metric label="Realized P&L" value={formatSignedPhp(metrics.realized)} tone="neutral" />
+        </div>
       </section>
 
-      <section className="panel toolbar-panel" aria-label="Inventory filters">
+      <section className="panel toolbar-panel inventory-toolbar" aria-label="Inventory filters">
+        <div className="inventory-toolbar-copy">
+          <strong>Find and act</strong>
+          <span>Search by card, set, or collector number. Select rows for bulk sale or delete actions.</span>
+        </div>
         <label className="search-box search-with-suggestions">
           <Search size={16} />
           <input
@@ -308,9 +321,16 @@ export function InventoryPage({ refreshKey }: InventoryPageProps) {
         </section>
       ) : null}
 
-      {status ? <p className="muted">{status}</p> : null}
+      {status ? <p className="status-pill" role="status">{status}</p> : null}
 
-      <section className="panel table-panel" aria-label="Inventory table">
+      <section className="panel table-panel inventory-table-panel" aria-label="Inventory table">
+        <header className="inventory-table-header">
+          <div>
+            <strong>Cataloged lots</strong>
+            <span>{filteredLots.length} visible from {lots.length} loaded lots</span>
+          </div>
+          <span>Double-click a row for details. Hover a name to preview the card.</span>
+        </header>
         <div className="table-scroll">
           <table>
             <thead>
@@ -359,9 +379,9 @@ export function InventoryPage({ refreshKey }: InventoryPageProps) {
                     </span>
                   </td>
                   <td>{lot.setCode.toUpperCase()} #{lot.collectorNumber}</td>
-                  <td>{lot.condition}</td>
-                  <td>{lot.foilType}</td>
-                  <td>{lot.qty}</td>
+                  <td><span className="data-chip">{lot.condition}</span></td>
+                  <td><span className="data-chip neutral-chip">{lot.foilType}</span></td>
+                  <td><span className={lot.qty > 0 ? "qty-pill" : "qty-pill empty"}>{lot.qty}</span></td>
                   <td>{formatPhp(lot.buyPricePhpPerCopy)}</td>
                   <td>{lot.marketPriceUsd === null ? "-" : `$${lot.marketPriceUsd.toFixed(2)}`}</td>
                   <td>{lot.suggestedPricePhp === null ? "-" : formatPhp(lot.suggestedPricePhp)}</td>

@@ -1,7 +1,7 @@
 import { ArrowLeft, ShoppingCart } from "lucide-react";
 import type { CustomerCatalogItem } from "./catalog";
 import type { CartItem } from "./cart";
-import { formatPhp, toCartItem } from "./CustomerCatalogPage";
+import { formatCatalogPrice, formatPhp, toCartItem } from "./CustomerCatalogPage";
 
 type CustomerCardDetailPageProps = {
   cards: CustomerCatalogItem[];
@@ -33,6 +33,7 @@ export function CustomerCardDetailPage({
   }
 
   const related = cards.filter((item) => item.name === card.name && item.stock > 0);
+  const availableOptions = card.availableOptions ?? [];
 
   return (
     <section className="detail-layout page-motion">
@@ -50,29 +51,45 @@ export function CustomerCardDetailPage({
         <p className="eyebrow">{card.setName} - {card.rarity}</p>
         <h1>{card.name}</h1>
         <div className="detail-price-line">
-          <strong>{formatPhp(card.pricePhp)}</strong>
+          <strong>{formatCatalogPrice(card)}</strong>
           <span>{card.setCode} #{card.collectorNumber}</span>
         </div>
         <dl className="meta-grid">
-          <div><dt>Condition</dt><dd>{card.condition}</dd></div>
-          <div><dt>Printing</dt><dd>{card.printing}</dd></div>
+          <div><dt>Condition</dt><dd>{card.stock > 0 ? card.condition : "Out of stock"}</dd></div>
+          <div><dt>Printing</dt><dd>{card.stock > 0 ? card.printing : card.printing}</dd></div>
           <div><dt>Type</dt><dd>{card.cardType}</dd></div>
           <div><dt>Mana value</dt><dd>{card.manaValue}</dd></div>
           <div><dt>Stock</dt><dd>{card.stock}</dd></div>
-          <div><dt>Price</dt><dd>{formatPhp(card.pricePhp)}</dd></div>
+          <div><dt>Price</dt><dd>{formatCatalogPrice(card)}</dd></div>
         </dl>
         <h2>Available options</h2>
         <div className="option-list">
-          {related.map((option) => (
-            <button
-              className={option.id === card.id ? "option active" : "option"}
-              onClick={() => onViewDetails(option.id)}
-              type="button"
-              key={option.id}
-            >
-              {option.setCode} - {option.condition} - {option.printing} - {formatPhp(option.pricePhp)}
-            </button>
-          ))}
+          {availableOptions.length > 0 ? (
+            availableOptions.map((option) => (
+              <div className="option stock-option" key={option.inventoryLotId}>
+                <div>
+                  <strong>{option.condition} / {option.printing}</strong>
+                  <span>{option.setLabel} · {option.stock} available</span>
+                </div>
+                <strong>{formatPhp(option.pricePhp)}</strong>
+              </div>
+            ))
+          ) : (
+            <div className="option">No admin inventory is currently available for this printing.</div>
+          )}
+          {related
+            .filter((option) => option.id !== card.id)
+            .map((option) => (
+              <button
+                className="option"
+                onClick={() => onViewDetails(option.id)}
+                type="button"
+                key={option.id}
+              >
+                Also available: {option.setCode} - {option.condition} - {option.printing} -{" "}
+                {formatPhp(option.pricePhp)}
+              </button>
+            ))}
         </div>
         <button className="button detail-action" disabled={card.stock <= 0} onClick={() => onAddToCart(toCartItem(card))} type="button">
           <ShoppingCart size={16} />

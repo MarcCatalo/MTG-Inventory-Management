@@ -14,11 +14,12 @@ export type SortOption =
 
 export type CustomerCatalogItem = {
   id: string;
+  scryfallId?: string;
   name: string;
   setCode: string;
   setName: string;
   collectorNumber: string;
-  printing: Printing;
+  printing: string;
   condition: string;
   rarity: string;
   colors: string[];
@@ -28,6 +29,16 @@ export type CustomerCatalogItem = {
   stock: number;
   imageUrl: string;
   dateAdded: string;
+  availableOptions?: CustomerCatalogOption[];
+};
+
+export type CustomerCatalogOption = {
+  inventoryLotId: number;
+  condition: string;
+  printing: string;
+  stock: number;
+  pricePhp: number;
+  setLabel: string;
 };
 
 // Mirrors the future GET /api/customer/catalog query contract.
@@ -84,7 +95,7 @@ export function filterCatalog(
       return false;
     }
 
-    if (query.printing && query.printing !== "all" && card.printing !== query.printing) {
+    if (query.printing && query.printing !== "all" && !matchesPrinting(card, query.printing)) {
       return false;
     }
 
@@ -100,7 +111,7 @@ export function filterCatalog(
       return false;
     }
 
-    if (query.condition && !sameText(card.condition, query.condition)) {
+    if (query.condition && !matchesCondition(card, query.condition)) {
       return false;
     }
 
@@ -173,6 +184,7 @@ function searchableText(card: CustomerCatalogItem): string {
       card.collectorNumber,
       card.printing,
       card.condition,
+      ...(card.availableOptions ?? []).flatMap((option) => [option.printing, option.condition]),
       card.rarity,
       card.cardType,
       card.colors.join(" ")
@@ -182,6 +194,20 @@ function searchableText(card: CustomerCatalogItem): string {
 
 function sameText(left: string, right: string): boolean {
   return normalizeSearch(left) === normalizeSearch(right);
+}
+
+function matchesPrinting(card: CustomerCatalogItem, printing: Printing): boolean {
+  return (
+    sameText(card.printing, printing) ||
+    (card.availableOptions ?? []).some((option) => sameText(option.printing, printing))
+  );
+}
+
+function matchesCondition(card: CustomerCatalogItem, condition: string): boolean {
+  return (
+    sameText(card.condition, condition) ||
+    (card.availableOptions ?? []).some((option) => sameText(option.condition, condition))
+  );
 }
 
 function matchesSet(card: CustomerCatalogItem, set: string): boolean {

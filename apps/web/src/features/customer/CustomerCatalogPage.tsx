@@ -1,5 +1,6 @@
 import { Grid2X2, List, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { fetchInventoryLots } from "../../app/apiClient";
 import {
   filterCatalog,
   getCatalogSuggestions,
@@ -9,6 +10,7 @@ import {
   type SortOption
 } from "./catalog";
 import type { CartItem } from "./cart";
+import { mergeInventoryAvailability } from "./inventoryAvailability";
 import { fetchScryfallCatalogPage } from "./scryfallCatalog";
 
 type CustomerCatalogPageProps = {
@@ -49,27 +51,28 @@ export function CustomerCatalogPage({
   const [remoteTotal, setRemoteTotal] = useState(cards.length);
   const suggestions = getCatalogSuggestions(cards, query.q ?? "");
   const result = useMemo(() => filterCatalog(cards, { ...query, page: 1, pageSize: 20 }), [cards, query]);
-  const availableCount = result.items.filter((card) => card.stock > 0).length;
-  const outOfStockCount = result.items.length - availableCount;
 
   useEffect(() => {
     const controller = new AbortController();
     setIsLoading(true);
     setLoadError(null);
 
-    fetchScryfallCatalogPage({
-      page: query.page ?? 1,
-      q: query.q,
-      sortOption: query.sortOption,
-      signal: controller.signal
-    })
-      .then((response) => {
-        onCatalogLoaded(response.items);
+    Promise.all([
+      fetchScryfallCatalogPage({
+        page: query.page ?? 1,
+        q: query.q,
+        sortOption: query.sortOption,
+        signal: controller.signal
+      }),
+      fetchInventoryLots({ includeSoldOut: true })
+    ])
+      .then(([response, inventoryLots]) => {
+        onCatalogLoaded(mergeInventoryAvailability(response.items, inventoryLots));
         setRemoteTotal(response.total);
       })
       .catch((error: unknown) => {
         if ((error as Error).name !== "AbortError") {
-          setLoadError("Scryfall cards could not be loaded. Showing the last available catalog data.");
+          setLoadError("Catalog availability could not be refreshed. Showing the last available customer data.");
         }
       })
       .finally(() => {
@@ -91,26 +94,18 @@ export function CustomerCatalogPage({
 
   return (
     <section className="page-stack page-motion">
-      <section className="summary-strip" aria-label="Catalog summary">
-        <div className="summary-cell">
-          <span>Visible cards</span>
-          <strong>{result.total}</strong>
-        </div>
-        <div className="summary-cell">
-          <span>Available</span>
-          <strong>{availableCount}</strong>
-        </div>
-        <div className="summary-cell">
-          <span>Out of stock</span>
-          <strong>{outOfStockCount}</strong>
-        </div>
-        <div className="summary-cell">
-          <span>Scryfall matches</span>
-          <strong>{remoteTotal.toLocaleString("en-US")}</strong>
+      <section className="customer-market-hero" aria-label="Customer catalog overview">
+        <div>
+          <p className="eyebrow">Mana Hub</p>
+          <h2>Store-backed singles, live from inventory.</h2>
         </div>
       </section>
 
-      <section className="toolbar" aria-label="Catalog filters">
+      <section className="toolbar customer-filter-panel" aria-label="Catalog filters">
+        <div className="filter-panel-heading">
+          <strong>Find a printing</strong>
+          <span>Filter by price, set, condition, color, and availability.</span>
+        </div>
         <label className="field search-field">
           <span>Search cards</span>
           <div className="input-with-icon">
@@ -216,16 +211,18 @@ export function CustomerCatalogPage({
               </button>
               <div className="tag-row">
                 <span>{card.setCode} #{card.collectorNumber}</span>
-                <span>{card.condition}</span>
+                <span>{card.stock > 0 ? card.condition : "Out of stock"}</span>
                 <span>{card.printing}</span>
               </div>
-              <div className="price-row">
-                <strong>{formatPhp(card.pricePhp)}</strong>
-                <span>{card.rarity}</span>
+              <div className="catalog-card-footer">
+                <div className="price-row">
+                  <strong>{formatCatalogPrice(card)}</strong>
+                  <span>{card.stock > 0 ? `${card.stock} in stock` : card.rarity}</span>
+                </div>
+                <button className="button full" disabled={card.stock <= 0} onClick={() => onAddToCart(toCartItem(card))} type="button">
+                  Add to cart
+                </button>
               </div>
-              <button className="button full" disabled={card.stock <= 0} onClick={() => onAddToCart(toCartItem(card))} type="button">
-                Add to cart
-              </button>
             </article>
           ))}
         </div>
@@ -270,10 +267,10 @@ export function CustomerCatalogPage({
                   </td>
                   <td>{card.setCode}</td>
                   <td>{card.printing}</td>
-                  <td><span className="mini-chip">{card.condition}</span></td>
+                  <td><span className="mini-chip">{card.stock > 0 ? card.condition : "Out of stock"}</span></td>
                   <td><span className="mini-chip muted-chip">{card.rarity}</span></td>
                   <td>{card.cardType}</td>
-                  <td>{formatPhp(card.pricePhp)}</td>
+                  <td>{formatCatalogPrice(card)}</td>
                   <td><span className={card.stock > 0 ? "stock-text ok" : "stock-text none"}>{card.stock > 0 ? card.stock : "Out"}</span></td>
                   <td>
                     <button className="button compact" disabled={card.stock <= 0} onClick={() => onAddToCart(toCartItem(card))} type="button">
@@ -338,15 +335,21 @@ export function formatPhp(value: number): string {
   return `PHP ${value.toLocaleString("en-US")}`;
 }
 
+export function formatCatalogPrice(card: CustomerCatalogItem): string {
+  return card.stock > 0 ? formatPhp(card.pricePhp) : "Price unavailable";
+}
+
 export function toCartItem(card: CustomerCatalogItem): Omit<CartItem, "quantity"> {
+  const option = card.availableOptions?.[0];
+
   return {
-    id: card.id,
+    id: option ? `${card.id}-lot-${option.inventoryLotId}` : card.id,
     name: card.name,
-    setLabel: `${card.setCode} #${card.collectorNumber}`,
-    printing: card.printing,
-    condition: card.condition,
-    pricePhp: card.pricePhp,
-    stock: card.stock,
+    setLabel: option?.setLabel ?? `${card.setCode} #${card.collectorNumber}`,
+    printing: option?.printing ?? card.printing,
+    condition: option?.condition ?? card.condition,
+    pricePhp: option?.pricePhp ?? card.pricePhp,
+    stock: option?.stock ?? card.stock,
     imageUrl: card.imageUrl
   };
 }

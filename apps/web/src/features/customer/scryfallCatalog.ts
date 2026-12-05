@@ -113,6 +113,7 @@ function toCustomerCatalogItem(card: ScryfallCard, index: number): CustomerCatal
 
   return {
     id: `${card.id}-${printing}-nm`,
+    scryfallId: card.id,
     name: card.name,
     setCode: card.set.toUpperCase(),
     setName: card.set_name,

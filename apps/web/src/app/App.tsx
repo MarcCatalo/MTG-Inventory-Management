@@ -12,19 +12,28 @@ import { SalesLogPage } from "../features/sales/SalesLogPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { fetchSettings, updateSettings } from "./apiClient";
 
-type Page = "Inventory" | "Sales Log" | "Import Review" | "Customer Catalog" | "Customer Cart" | "Settings";
+type AdminPage = "Inventory" | "Sales Log" | "Import Review" | "Settings";
+type CustomerPage = "Customer Catalog" | "Customer Cart";
+type Page = AdminPage | CustomerPage;
+type Portal = "admin" | "customer";
 
-const pages: Page[] = ["Inventory", "Sales Log", "Import Review", "Customer Catalog", "Customer Cart", "Settings"];
+const adminPages: AdminPage[] = ["Inventory", "Sales Log", "Import Review", "Settings"];
+const customerPages: CustomerPage[] = ["Customer Catalog", "Customer Cart"];
 
 export function App() {
-  const [page, setPage] = useState<Page>("Inventory");
+  const initialRoute = getRouteState();
+  const [portal, setPortal] = useState<Portal>(initialRoute.portal);
+  const [page, setPage] = useState<Page>(initialRoute.page);
   const [isDarkMode, setIsDarkMode] = useState(false);
   const [isAddCardOpen, setIsAddCardOpen] = useState(false);
   const [inventoryRefreshKey, setInventoryRefreshKey] = useState(0);
   const [defaultMultiplier, setDefaultMultiplier] = useState("50");
   const [customerCards, setCustomerCards] = useState<CustomerCatalogItem[]>(sampleCatalog);
-  const [selectedCustomerListingId, setSelectedCustomerListingId] = useState<string | null>(null);
+  const [selectedCustomerListingId, setSelectedCustomerListingId] = useState<string | null>(
+    initialRoute.selectedCustomerListingId
+  );
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartConfirmationItem, setCartConfirmationItem] = useState<string | null>(null);
 
   useEffect(() => {
     document.documentElement.dataset.theme = isDarkMode ? "dark" : "light";
@@ -37,6 +46,18 @@ export function App() {
         setIsDarkMode(settings.theme === "dark");
       })
       .catch(() => undefined);
+  }, []);
+
+  useEffect(() => {
+    function handlePopState() {
+      const nextRoute = getRouteState();
+      setPortal(nextRoute.portal);
+      setPage(nextRoute.page);
+      setSelectedCustomerListingId(nextRoute.selectedCustomerListingId);
+    }
+
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
   }, []);
 
   async function handleThemeChange(nextDarkMode: boolean) {
@@ -83,7 +104,7 @@ export function App() {
     if (page === "Customer Catalog") {
       return (
         <div className="top-actions" aria-label="Customer catalog actions">
-          <button className="button" onClick={() => setPage("Customer Cart")} type="button">
+          <button className="button" onClick={() => navigateToPage("Customer Cart")} type="button">
             <ShoppingCart size={16} />
             View cart
           </button>
@@ -97,8 +118,7 @@ export function App() {
           <button
             className="button"
             onClick={() => {
-              setSelectedCustomerListingId(null);
-              setPage("Customer Catalog");
+              navigateToPage("Customer Catalog");
             }}
             type="button"
           >
@@ -113,24 +133,50 @@ export function App() {
   }, [page]);
 
   function openCustomerDetails(listingId: string) {
+    setPortal("customer");
     setSelectedCustomerListingId(listingId);
     setPage("Customer Catalog");
+    pushPath(`/customer/cards/${listingId}`);
+  }
+
+  function navigateToPage(nextPage: Page) {
+    const nextPortal = isCustomerPage(nextPage) ? "customer" : "admin";
+    setPortal(nextPortal);
+    setPage(nextPage);
+    setSelectedCustomerListingId(null);
+    pushPath(pathForPage(nextPage));
+  }
+
+  function switchPortal(nextPortal: Portal) {
+    navigateToPage(nextPortal === "customer" ? "Customer Catalog" : "Inventory");
   }
 
   function addCustomerCartItem(item: Omit<CartItem, "quantity">) {
     setCart((currentCart) => addCartItem(currentCart, item));
+    setCartConfirmationItem(item.name);
   }
 
-  const pageTitle = selectedCustomerListingId && page === "Customer Catalog" ? "Card Details" : page;
+  function continueCustomerBrowsing() {
+    setCartConfirmationItem(null);
+    navigateToPage("Customer Catalog");
+  }
+
+  const pageTitle =
+    selectedCustomerListingId && page === "Customer Catalog"
+      ? "Card Details"
+      : page === "Customer Catalog"
+        ? "Mana Hub"
+        : page;
+  const pages = portal === "customer" ? customerPages : adminPages;
 
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="Primary">
         <div className="brand">
-          <div className="brand-mark">M</div>
+          <div className="brand-mark">{portal === "customer" ? "C" : "M"}</div>
           <div>
-            <strong>MTG Inventory</strong>
-            <span>Scryfall / TCGPlayer reference</span>
+            <strong>{portal === "customer" ? "Mana Hub" : "MTG Inventory"}</strong>
+            <span>{portal === "customer" ? "Customer storefront" : "Admin console"}</span>
           </div>
         </div>
 
@@ -140,18 +186,25 @@ export function App() {
               className={item === page ? "nav-item active" : "nav-item"}
               key={item}
               onClick={() => {
-                setSelectedCustomerListingId(null);
-                setPage(item);
+                navigateToPage(item);
               }}
               type="button"
             >
               {item === "Settings" ? <Settings size={16} /> : null}
               {item === "Customer Catalog" ? <Store size={16} /> : null}
               {item === "Customer Cart" ? <ShoppingCart size={16} /> : null}
-              {item}
+              {portal === "customer" ? item.replace("Customer ", "") : item}
             </button>
           ))}
         </nav>
+
+        <button
+          className="button portal-switch"
+          onClick={() => switchPortal(portal === "customer" ? "admin" : "customer")}
+          type="button"
+        >
+          {portal === "customer" ? "Admin side" : "Customer side"}
+        </button>
 
         <label className="theme-toggle">
           <Moon size={16} />
@@ -169,7 +222,7 @@ export function App() {
       <main className="workspace">
         <header className="page-header">
           <div>
-            <p className="eyebrow">Local browser app</p>
+            <p className="eyebrow">{portal === "customer" ? "Customer storefront" : "Admin console"}</p>
             <h1>{pageTitle}</h1>
           </div>
           {actions}
@@ -234,8 +287,78 @@ export function App() {
           }}
         />
       ) : null}
+      {cartConfirmationItem ? (
+        <div className="modal-backdrop" role="presentation">
+          <section
+            aria-labelledby="cart-confirmation-title"
+            aria-modal="true"
+            className="modal confirm-dialog"
+            role="dialog"
+          >
+            <p className="eyebrow">Cart updated</p>
+            <h2 id="cart-confirmation-title">Successfully added to cart</h2>
+            <p className="muted">{cartConfirmationItem} is now in your cart.</p>
+            <div className="drawer-actions">
+              <button className="button button-primary" onClick={continueCustomerBrowsing} type="button">
+                Continue browsing
+              </button>
+              <button className="button" onClick={() => setCartConfirmationItem(null)} type="button">
+                Stay here
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
+}
+
+function getRouteState(): {
+  portal: Portal;
+  page: Page;
+  selectedCustomerListingId: string | null;
+} {
+  const path = window.location.pathname;
+
+  if (path.startsWith("/customer/cart")) {
+    return { portal: "customer", page: "Customer Cart", selectedCustomerListingId: null };
+  }
+
+  if (path.startsWith("/customer/cards/")) {
+    return {
+      portal: "customer",
+      page: "Customer Catalog",
+      selectedCustomerListingId: decodeURIComponent(path.replace("/customer/cards/", ""))
+    };
+  }
+
+  if (path.startsWith("/customer")) {
+    return { portal: "customer", page: "Customer Catalog", selectedCustomerListingId: null };
+  }
+
+  return { portal: "admin", page: "Inventory", selectedCustomerListingId: null };
+}
+
+function isCustomerPage(page: Page): page is CustomerPage {
+  return page === "Customer Catalog" || page === "Customer Cart";
+}
+
+function pathForPage(page: Page): string {
+  if (page === "Customer Catalog") {
+    return "/customer";
+  }
+
+  if (page === "Customer Cart") {
+    return "/customer/cart";
+  }
+
+  return "/";
+}
+
+function pushPath(path: string) {
+  if (window.location.pathname !== path) {
+    window.history.pushState(null, "", path);
+  }
 }
 
 function PlaceholderPage({ title, text }: { title: string; text: string }) {
