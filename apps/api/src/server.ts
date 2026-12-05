@@ -1,9 +1,12 @@
 import { createApp } from "./app";
 import { createDatabase } from "./db/connection";
+import { createSupabaseTokenVerifier, parseAdminEmails } from "./http/auth";
 
 const port = Number(process.env.PORT ?? 4000);
-const db = createDatabase();
 
-createApp(db).listen(port, "127.0.0.1", () => {
+createApp(createDatabase(), {
+  verifyToken: createSupabaseTokenVerifier(),
+  adminEmails: parseAdminEmails(),
+}).listen(port, "127.0.0.1", () => {
   console.log(`MTG Inventory API listening on http://localhost:${port}`);
 });

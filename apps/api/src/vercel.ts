@@ -1,8 +1,12 @@
 import { createApp } from "./app";
 import { createDatabase } from "./db/connection";
+import { createSupabaseTokenVerifier, parseAdminEmails } from "./http/auth";
 
 // Vercel Function entry: one Express app handles every /api/* request.
-// The pool is created once per warm instance and reused across requests.
-const app = createApp(createDatabase());
+// The pool and verifier are created once per warm instance and reused.
+const app = createApp(createDatabase(), {
+  verifyToken: createSupabaseTokenVerifier(),
+  adminEmails: parseAdminEmails(),
+});
 
 export default app;

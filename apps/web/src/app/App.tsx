@@ -1,4 +1,4 @@
-import { ArrowLeft, Moon, Plus, RefreshCw, Settings, ShoppingCart, Store, Upload } from "lucide-react";
+import { ArrowLeft, LogOut, Moon, Plus, RefreshCw, Settings, ShoppingCart, Store, Upload } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { addCartItem, removeCartItem, updateCartQuantity, type CartItem } from "../features/customer/cart";
 import { CustomerCardDetailPage } from "../features/customer/CustomerCardDetailPage";
@@ -11,6 +11,8 @@ import { InventoryPage } from "../features/inventory/InventoryPage";
 import { SalesLogPage } from "../features/sales/SalesLogPage";
 import { SettingsPage } from "../features/settings/SettingsPage";
 import { fetchSettings, updateSettings } from "./apiClient";
+import { signOut, useAdminSession } from "./auth";
+import { LoginPage } from "./LoginPage";
 
 type AdminPage = "Inventory" | "Sales Log" | "Import Review" | "Settings";
 type CustomerPage = "Customer Catalog" | "Customer Cart";
@@ -21,6 +23,8 @@ const adminPages: AdminPage[] = ["Inventory", "Sales Log", "Import Review", "Set
 const customerPages: CustomerPage[] = ["Customer Catalog", "Customer Cart"];
 
 export function App() {
+  const session = useAdminSession();
+  const isSignedIn = session.status === "signedIn";
   const initialRoute = getRouteState();
   const [portal, setPortal] = useState<Portal>(initialRoute.portal);
   const [page, setPage] = useState<Page>(initialRoute.page);
@@ -40,13 +44,17 @@ export function App() {
   }, [isDarkMode]);
 
   useEffect(() => {
+    // Settings are admin-only; load them once the admin is signed in.
+    if (!isSignedIn) {
+      return;
+    }
     fetchSettings()
       .then((settings) => {
         setDefaultMultiplier(settings.default_multiplier);
         setIsDarkMode(settings.theme === "dark");
       })
       .catch(() => undefined);
-  }, []);
+  }, [isSignedIn]);
 
   useEffect(() => {
     function handlePopState() {
@@ -169,6 +177,14 @@ export function App() {
         : page;
   const pages = portal === "customer" ? customerPages : adminPages;
 
+  if (portal === "admin" && session.status === "loading") {
+    return <div className="login-shell" aria-busy="true" />;
+  }
+
+  if (portal === "admin" && session.status === "signedOut") {
+    return <LoginPage onBrowseStore={() => switchPortal("customer")} />;
+  }
+
   return (
     <div className="app-shell">
       <aside className="sidebar" aria-label="Primary">
@@ -205,6 +221,16 @@ export function App() {
         >
           {portal === "customer" ? "Admin side" : "Customer side"}
         </button>
+
+        {portal === "admin" && session.status === "signedIn" ? (
+          <div className="session-box">
+            <span className="muted" title={session.email}>{session.email}</span>
+            <button className="button" onClick={() => void signOut()} type="button">
+              <LogOut size={16} />
+              Sign out
+            </button>
+          </div>
+        ) : null}
 
         <label className="theme-toggle">
           <Moon size={16} />

@@ -1,9 +1,11 @@
 import type {
+  CatalogLot,
   CreateInventoryLotInput,
   CreateSaleInput,
   InventoryLot,
   Settings,
 } from "@mtg-inventory/shared";
+import { getAccessToken, signOut } from "./auth";
 
 export interface CardPrint {
   id: string;
@@ -53,14 +55,14 @@ export interface SaleRecord {
 }
 
 export async function searchCardNames(query: string): Promise<string[]> {
-  const response = await fetch(`/api/cards/search?q=${encodeURIComponent(query)}`);
+  const response = await apiFetch(`/api/cards/search?q=${encodeURIComponent(query)}`);
   assertOk(response);
   const body = (await response.json()) as { names: string[] };
   return body.names;
 }
 
 export async function fetchCardPrints(name: string): Promise<CardPrint[]> {
-  const response = await fetch(`/api/cards/prints?name=${encodeURIComponent(name)}`);
+  const response = await apiFetch(`/api/cards/prints?name=${encodeURIComponent(name)}`);
   assertOk(response);
   const body = (await response.json()) as { cards: CardPrint[] };
   return body.cards;
@@ -73,7 +75,7 @@ export async function fetchInventoryLots(options?: {
   if (options?.includeSoldOut) {
     params.set("includeSoldOut", "true");
   }
-  const response = await fetch(`/api/inventory${params.size ? `?${params}` : ""}`);
+  const response = await apiFetch(`/api/inventory${params.size ? `?${params}` : ""}`);
   assertOk(response);
   const body = (await response.json()) as { lots: InventoryLot[] };
   return body.lots;
@@ -83,7 +85,7 @@ export async function updateInventoryLot(
   id: number,
   input: Partial<InventoryLot>,
 ): Promise<InventoryLot> {
-  const response = await fetch(`/api/inventory/${id}`, {
+  const response = await apiFetch(`/api/inventory/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -94,12 +96,12 @@ export async function updateInventoryLot(
 }
 
 export async function deleteInventoryLot(id: number): Promise<void> {
-  const response = await fetch(`/api/inventory/${id}`, { method: "DELETE" });
+  const response = await apiFetch(`/api/inventory/${id}`, { method: "DELETE" });
   assertOk(response);
 }
 
 export async function refreshInventoryPrices(ids?: number[]): Promise<InventoryLot[]> {
-  const response = await fetch("/api/prices/refresh", {
+  const response = await apiFetch("/api/prices/refresh", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(ids ? { inventoryLotIds: ids } : {}),
@@ -110,7 +112,7 @@ export async function refreshInventoryPrices(ids?: number[]): Promise<InventoryL
 }
 
 export async function createSale(input: CreateSaleInput): Promise<void> {
-  const response = await fetch("/api/sales", {
+  const response = await apiFetch("/api/sales", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -119,20 +121,20 @@ export async function createSale(input: CreateSaleInput): Promise<void> {
 }
 
 export async function fetchSales(): Promise<SaleRecord[]> {
-  const response = await fetch("/api/sales");
+  const response = await apiFetch("/api/sales");
   assertOk(response);
   const body = (await response.json()) as { sales: SaleRecord[] };
   return body.sales;
 }
 
 export async function fetchSettings(): Promise<Settings> {
-  const response = await fetch("/api/settings");
+  const response = await apiFetch("/api/settings");
   assertOk(response);
   return (await response.json()) as Settings;
 }
 
 export async function updateSettings(input: Partial<Settings>): Promise<Settings> {
-  const response = await fetch("/api/settings", {
+  const response = await apiFetch("/api/settings", {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -144,7 +146,7 @@ export async function updateSettings(input: Partial<Settings>): Promise<Settings
 export async function createInventoryLot(
   input: CreateInventoryLotInput,
 ): Promise<InventoryLot> {
-  const response = await fetch("/api/inventory", {
+  const response = await apiFetch("/api/inventory", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
@@ -152,6 +154,29 @@ export async function createInventoryLot(
   assertOk(response);
   const body = (await response.json()) as { lot: InventoryLot };
   return body.lot;
+}
+
+/** fetch() that attaches the admin's Supabase access token when signed in. */
+async function apiFetch(input: string, init: RequestInit = {}): Promise<Response> {
+  const token = await getAccessToken();
+  const headers = new Headers(init.headers);
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+  const response = await fetch(input, { ...init, headers });
+  if (response.status === 401 && token) {
+    // Session was revoked or expired server-side; drop it so the login screen shows.
+    await signOut();
+  }
+  return response;
+}
+
+/** Public storefront data: customer-safe fields only, no sign-in needed. */
+export async function fetchCatalogLots(): Promise<CatalogLot[]> {
+  const response = await fetch("/api/catalog");
+  assertOk(response);
+  const body = (await response.json()) as { lots: CatalogLot[] };
+  return body.lots;
 }
 
 function assertOk(response: Response): void {

@@ -5,6 +5,8 @@ import { ScryfallClient } from "./providers/scryfallClient";
 import { InventoryRepository } from "./repositories/inventoryRepository";
 import { PriceHistoryRepository } from "./repositories/priceHistoryRepository";
 import { SalesRepository } from "./repositories/salesRepository";
+import { requireAdmin, type TokenVerifier } from "./http/auth";
+import { catalogRoutes } from "./routes/catalogRoutes";
 import { healthRoutes } from "./routes/healthRoutes";
 import { cardRoutes } from "./routes/cardRoutes";
 import { inventoryRoutes } from "./routes/inventoryRoutes";
@@ -17,7 +19,12 @@ import { PricingService } from "./services/pricingService";
 import { SalesService } from "./services/salesService";
 import { SettingsService } from "./services/settingsService";
 
-export function createApp(db: Db) {
+export interface AppAuth {
+  verifyToken: TokenVerifier;
+  adminEmails: Set<string>;
+}
+
+export function createApp(db: Db, auth: AppAuth) {
   const app = express();
   const settingsService = new SettingsService(new SettingsRepository(db));
   const inventoryRepository = new InventoryRepository(db);
@@ -41,7 +48,12 @@ export function createApp(db: Db) {
     }),
   );
   app.use(express.json());
+  // Public: health check and the customer storefront catalog.
   app.use("/api", healthRoutes());
+  app.use("/api", catalogRoutes(inventoryService));
+
+  // Everything below requires a signed-in admin.
+  app.use("/api", requireAdmin(auth.verifyToken, auth.adminEmails));
   app.use("/api", cardRoutes(scryfallClient));
   app.use("/api", inventoryRoutes(inventoryService));
   app.use("/api", priceRoutes(inventoryService));

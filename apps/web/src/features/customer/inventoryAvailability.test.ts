@@ -1,4 +1,4 @@
-import type { InventoryLot } from "@mtg-inventory/shared";
+import type { CatalogLot } from "@mtg-inventory/shared";
 import { describe, expect, it } from "vitest";
 import type { CustomerCatalogItem } from "./catalog";
 import { mergeInventoryAvailability } from "./inventoryAvailability";
@@ -22,11 +22,9 @@ const catalogCard: CustomerCatalogItem = {
   dateAdded: "2026-05-10"
 };
 
-const baseLot: InventoryLot = {
+const baseLot: CatalogLot = {
   id: 1,
   scryfallId: "scryfall-bolt",
-  oracleId: null,
-  tcgplayerId: null,
   cardName: "Lightning Bolt",
   setCode: "2XM",
   setName: "Double Masters",
@@ -38,16 +36,9 @@ const baseLot: InventoryLot = {
   foilType: "nonfoil",
   language: "en",
   qty: 2,
-  buyPricePhpPerCopy: 80,
-  purchaseDate: "2026-05-01",
-  multiplier: 50,
-  marketPriceUsd: 2,
-  suggestedPricePhp: 120,
-  priceLastUpdated: "2026-05-20T00:00:00.000Z",
-  notes: null,
   isSoldOut: false,
-  createdAt: "2026-05-20T00:00:00.000Z",
-  updatedAt: "2026-05-20T00:00:00.000Z"
+  pricePhp: 120,
+  createdAt: "2026-05-20T00:00:00.000Z"
 };
 
 describe("mergeInventoryAvailability", () => {
@@ -60,7 +51,7 @@ describe("mergeInventoryAvailability", () => {
         condition: "LP",
         foilType: "foil",
         qty: 1,
-        suggestedPricePhp: 180
+        pricePhp: 180
       }
     ]);
 
@@ -106,7 +97,7 @@ describe("mergeInventoryAvailability", () => {
   it("adds active admin inventory lots even when they are not in the current Scryfall page", () => {
     const result = mergeInventoryAvailability([], [
       baseLot,
-      { ...baseLot, id: 2, condition: "LP", qty: 1, suggestedPricePhp: 150 }
+      { ...baseLot, id: 2, condition: "LP", qty: 1, pricePhp: 150 }
     ]);
 
     expect(result).toHaveLength(1);

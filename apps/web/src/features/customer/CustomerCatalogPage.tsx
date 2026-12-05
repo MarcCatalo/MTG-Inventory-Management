@@ -1,6 +1,6 @@
 import { Grid2X2, List, RotateCcw, Search, SlidersHorizontal } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
-import { fetchInventoryLots } from "../../app/apiClient";
+import { fetchCatalogLots } from "../../app/apiClient";
 import {
   filterCatalog,
   getCatalogSuggestions,
@@ -64,7 +64,7 @@ export function CustomerCatalogPage({
         sortOption: query.sortOption,
         signal: controller.signal
       }),
-      fetchInventoryLots({ includeSoldOut: true })
+      fetchCatalogLots()
     ])
       .then(([response, inventoryLots]) => {
         onCatalogLoaded(mergeInventoryAvailability(response.items, inventoryLots));

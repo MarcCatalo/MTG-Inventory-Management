@@ -1,11 +1,11 @@
-import type { InventoryLot } from "@mtg-inventory/shared";
+import type { CatalogLot } from "@mtg-inventory/shared";
 import type { CustomerCatalogItem, CustomerCatalogOption } from "./catalog";
 
 export function mergeInventoryAvailability(
   cards: CustomerCatalogItem[],
-  lots: InventoryLot[]
+  lots: CatalogLot[]
 ): CustomerCatalogItem[] {
-  const lotsByScryfallId = new Map<string, InventoryLot[]>();
+  const lotsByScryfallId = new Map<string, CatalogLot[]>();
 
   for (const lot of lots) {
     const existing = lotsByScryfallId.get(lot.scryfallId) ?? [];
@@ -38,7 +38,7 @@ export function mergeInventoryAvailability(
   return [...inventoryOnlyCards, ...mergedCards];
 }
 
-function applyAvailability(card: CustomerCatalogItem, lots: InventoryLot[]): CustomerCatalogItem {
+function applyAvailability(card: CustomerCatalogItem, lots: CatalogLot[]): CustomerCatalogItem {
   const availableOptions = lots
     .filter((lot) => lot.qty > 0 && !lot.isSoldOut)
     .map(toCatalogOption)
@@ -65,13 +65,13 @@ function applyAvailability(card: CustomerCatalogItem, lots: InventoryLot[]): Cus
   };
 }
 
-function toCatalogOption(lot: InventoryLot): CustomerCatalogOption {
+function toCatalogOption(lot: CatalogLot): CustomerCatalogOption {
   return {
     inventoryLotId: lot.id,
     condition: lot.condition,
     printing: lot.foilType,
     stock: lot.qty,
-    pricePhp: lot.suggestedPricePhp ?? lot.buyPricePhpPerCopy,
+    pricePhp: lot.pricePhp,
     setLabel: `${lot.setCode} #${lot.collectorNumber}`
   };
 }
@@ -80,7 +80,7 @@ function uniqueLabels(values: string[]): string[] {
   return [...new Set(values)];
 }
 
-function toCatalogCard(lot: InventoryLot): CustomerCatalogItem {
+function toCatalogCard(lot: CatalogLot): CustomerCatalogItem {
   return {
     id: `${lot.scryfallId}-${lot.foilType}-${lot.condition.toLowerCase()}-lot-${lot.id}`,
     scryfallId: lot.scryfallId,
@@ -94,7 +94,7 @@ function toCatalogCard(lot: InventoryLot): CustomerCatalogItem {
     colors: lot.colorIdentity,
     cardType: "Inventory single",
     manaValue: 0,
-    pricePhp: lot.suggestedPricePhp ?? lot.buyPricePhpPerCopy,
+    pricePhp: lot.pricePhp,
     stock: lot.qty,
     imageUrl: lot.imageUris?.normal ?? lot.imageUris?.small ?? "",
     dateAdded: lot.createdAt
