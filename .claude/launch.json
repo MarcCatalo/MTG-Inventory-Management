@@ -2,9 +2,23 @@
   "version": "0.0.1",
   "configurations": [
     {
+      "name": "api",
+      "runtimeExecutable": "pnpm.cmd",
+      "runtimeArgs": [
+        "--filter",
+        "@mtg-inventory/api",
+        "dev"
+      ],
+      "port": 4000
+    },
+    {
       "name": "web",
       "runtimeExecutable": "pnpm.cmd",
-      "runtimeArgs": ["--filter", "@mtg-inventory/web", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@mtg-inventory/web",
+        "dev"
+      ],
       "port": 5173,
       "url": "http://127.0.0.1:5173"
     }
