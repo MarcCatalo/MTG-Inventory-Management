@@ -1,7 +1,7 @@
-import {
-  calculateSuggestedPricePhp,
-  type CreateInventoryLotInput,
-  type InventoryLot,
+import type {
+  CreateInventoryLotInput,
+  InventoryLot,
+  TcgplayerMatch,
 } from "@mtg-inventory/shared";
 import { firstRow, type Db } from "../db/connection";
 
@@ -10,6 +10,11 @@ interface InventoryLotRow {
   scryfall_id: string;
   oracle_id: string | null;
   tcgplayer_id: number | null;
+  tcgplayer_etched_id: number | null;
+  tcgplayer_product_id: number | null;
+  tcgplayer_group_id: number | null;
+  tcgplayer_url: string | null;
+  tcgplayer_match: TcgplayerMatch;
   card_name: string;
   set_code: string;
   set_name: string;
@@ -24,7 +29,9 @@ interface InventoryLotRow {
   buy_price_php_per_copy: number;
   purchase_date: string;
   multiplier: number;
+  listed_median_usd: number | null;
   market_price_usd: number | null;
+  low_price_usd: number | null;
   suggested_price_php: number | null;
   price_last_updated: string | null;
   notes: string | null;
@@ -35,6 +42,30 @@ interface InventoryLotRow {
 
 export interface ListLotsOptions {
   includeSoldOut?: boolean;
+}
+
+/** Fields the admin can edit directly on a lot. */
+export type EditableLotFields = Partial<
+  Pick<
+    InventoryLot,
+    | "condition"
+    | "foilType"
+    | "language"
+    | "qty"
+    | "buyPricePhpPerCopy"
+    | "purchaseDate"
+    | "multiplier"
+    | "notes"
+  >
+>;
+
+export interface TcgplayerMatchUpdate {
+  tcgplayerId?: number | null;
+  tcgplayerEtchedId?: number | null;
+  tcgplayerProductId: number | null;
+  tcgplayerGroupId: number | null;
+  tcgplayerUrl: string | null;
+  tcgplayerMatch: TcgplayerMatch;
 }
 
 export const NOW_UTC_TEXT =
@@ -50,9 +81,9 @@ export class InventoryRepository {
           scryfall_id, oracle_id, tcgplayer_id, card_name, set_code, set_name,
           collector_number, rarity, color_identity, image_uris, condition,
           foil_type, language, qty, buy_price_php_per_copy, purchase_date,
-          multiplier, notes
+          multiplier, notes, tcgplayer_etched_id
         ) VALUES (
-          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18
+          $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19
         )
         RETURNING *
       `,
@@ -75,6 +106,7 @@ export class InventoryRepository {
         input.purchaseDate,
         input.multiplier,
         input.notes ?? null,
+        input.tcgplayerEtchedId ?? null,
       ],
     );
 
@@ -107,30 +139,20 @@ export class InventoryRepository {
     return mapInventoryLotRow(row);
   }
 
-  async update(
-    id: number,
-    input: Partial<
-      Pick<
-        InventoryLot,
-        | "condition"
-        | "foilType"
-        | "language"
-        | "qty"
-        | "buyPricePhpPerCopy"
-        | "purchaseDate"
-        | "multiplier"
-        | "notes"
-      >
-    >,
-  ): Promise<InventoryLot> {
+  async getByIds(ids: number[]): Promise<InventoryLot[]> {
+    if (ids.length === 0) {
+      return [];
+    }
+    const rows = await this.db.query<InventoryLotRow>(
+      "SELECT * FROM inventory_lots WHERE id = ANY($1::int[]) ORDER BY created_at DESC, id DESC",
+      [ids],
+    );
+    return rows.map(mapInventoryLotRow);
+  }
+
+  async update(id: number, input: EditableLotFields): Promise<InventoryLot> {
     const current = await this.getById(id);
     const next = { ...current, ...input };
-    // The selling price is derived from market price x multiplier, so it must
-    // follow the multiplier whenever the lot is edited.
-    const suggestedPricePhp =
-      next.marketPriceUsd === null
-        ? null
-        : calculateSuggestedPricePhp(next.marketPriceUsd, next.multiplier).rounded;
 
     const rows = await this.db.query<InventoryLotRow>(
       `
@@ -145,7 +167,6 @@ export class InventoryRepository {
           multiplier = $8,
           notes = $9,
           is_sold_out = $10,
-          suggested_price_php = $11,
           updated_at = ${NOW_UTC_TEXT}
         WHERE id = $1
         RETURNING *
@@ -161,35 +182,75 @@ export class InventoryRepository {
         next.multiplier,
         next.notes ?? null,
         next.qty <= 0,
-        suggestedPricePhp,
       ],
     );
 
     return mapInventoryLotRow(firstRow(rows, `Inventory lot ${id}`));
   }
 
-  /**
-   * Sets one multiplier on every lot and recalculates each selling price from
-   * its stored market price. Returns how many lots were updated.
-   */
-  async applyMultiplierToAll(multiplier: number): Promise<number> {
-    // Mirrors calculateSuggestedPricePhp: raw = round(usd x multiplier, 2),
-    // then rounded to the nearest 10 PHP.
-    const rows = await this.db.query<{ id: number }>(
+  /** Sets one multiplier on every lot; prices are recalculated by the caller. */
+  async setMultiplierForAll(multiplier: number): Promise<InventoryLot[]> {
+    const rows = await this.db.query<InventoryLotRow>(
       `
         UPDATE inventory_lots
-        SET
-          multiplier = $1,
-          suggested_price_php = CASE
-            WHEN market_price_usd IS NULL THEN NULL
-            ELSE (round(round((market_price_usd * $1)::numeric, 2) / 10) * 10)::double precision
-          END,
-          updated_at = ${NOW_UTC_TEXT}
-        RETURNING id
+        SET multiplier = $1, updated_at = ${NOW_UTC_TEXT}
+        RETURNING *
       `,
       [multiplier],
     );
-    return rows.length;
+    return rows.map(mapInventoryLotRow);
+  }
+
+  /** Writes recalculated selling prices for many lots in one statement. */
+  async setSuggestedPrices(
+    entries: Array<{ id: number; suggestedPricePhp: number | null }>,
+  ): Promise<void> {
+    if (entries.length === 0) {
+      return;
+    }
+    await this.db.query(
+      `
+        UPDATE inventory_lots AS lot
+        SET suggested_price_php = v.price
+        FROM unnest($1::int[], $2::double precision[]) AS v(id, price)
+        WHERE lot.id = v.id
+      `,
+      [entries.map((entry) => entry.id), entries.map((entry) => entry.suggestedPricePhp)],
+    );
+  }
+
+  async updateTcgplayerMatch(
+    id: number,
+    input: TcgplayerMatchUpdate,
+  ): Promise<InventoryLot> {
+    const current = await this.getById(id);
+    const rows = await this.db.query<InventoryLotRow>(
+      `
+        UPDATE inventory_lots
+        SET
+          tcgplayer_id = $2,
+          tcgplayer_etched_id = $3,
+          tcgplayer_product_id = $4,
+          tcgplayer_group_id = $5,
+          tcgplayer_url = $6,
+          tcgplayer_match = $7,
+          updated_at = ${NOW_UTC_TEXT}
+        WHERE id = $1
+        RETURNING *
+      `,
+      [
+        id,
+        input.tcgplayerId === undefined ? current.tcgplayerId : input.tcgplayerId,
+        input.tcgplayerEtchedId === undefined
+          ? current.tcgplayerEtchedId
+          : input.tcgplayerEtchedId,
+        input.tcgplayerProductId,
+        input.tcgplayerGroupId,
+        input.tcgplayerUrl,
+        input.tcgplayerMatch,
+      ],
+    );
+    return mapInventoryLotRow(firstRow(rows, `Inventory lot ${id}`));
   }
 
   async delete(id: number): Promise<void> {
@@ -198,7 +259,9 @@ export class InventoryRepository {
 
   async updatePricing(input: {
     id: number;
+    listedMedianUsd: number | null;
     marketPriceUsd: number | null;
+    lowPriceUsd: number | null;
     suggestedPricePhp: number | null;
     priceLastUpdated: string;
   }): Promise<InventoryLot> {
@@ -206,14 +269,23 @@ export class InventoryRepository {
       `
         UPDATE inventory_lots
         SET
-          market_price_usd = $2,
-          suggested_price_php = $3,
-          price_last_updated = $4,
+          listed_median_usd = $2,
+          market_price_usd = $3,
+          low_price_usd = $4,
+          suggested_price_php = $5,
+          price_last_updated = $6,
           updated_at = ${NOW_UTC_TEXT}
         WHERE id = $1
         RETURNING *
       `,
-      [input.id, input.marketPriceUsd, input.suggestedPricePhp, input.priceLastUpdated],
+      [
+        input.id,
+        input.listedMedianUsd,
+        input.marketPriceUsd,
+        input.lowPriceUsd,
+        input.suggestedPricePhp,
+        input.priceLastUpdated,
+      ],
     );
 
     if (!row) {
@@ -230,6 +302,11 @@ function mapInventoryLotRow(row: InventoryLotRow): InventoryLot {
     scryfallId: row.scryfall_id,
     oracleId: row.oracle_id,
     tcgplayerId: row.tcgplayer_id,
+    tcgplayerEtchedId: row.tcgplayer_etched_id,
+    tcgplayerProductId: row.tcgplayer_product_id,
+    tcgplayerGroupId: row.tcgplayer_group_id,
+    tcgplayerUrl: row.tcgplayer_url,
+    tcgplayerMatch: row.tcgplayer_match,
     cardName: row.card_name,
     setCode: row.set_code,
     setName: row.set_name,
@@ -246,7 +323,9 @@ function mapInventoryLotRow(row: InventoryLotRow): InventoryLot {
     buyPricePhpPerCopy: row.buy_price_php_per_copy,
     purchaseDate: row.purchase_date,
     multiplier: row.multiplier,
+    listedMedianUsd: row.listed_median_usd,
     marketPriceUsd: row.market_price_usd,
+    lowPriceUsd: row.low_price_usd,
     suggestedPricePhp: row.suggested_price_php,
     priceLastUpdated: row.price_last_updated,
     notes: row.notes,

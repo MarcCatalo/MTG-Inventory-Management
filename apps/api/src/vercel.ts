@@ -7,6 +7,7 @@ import { createSupabaseTokenVerifier, parseAdminEmails } from "./http/auth";
 const app = createApp(createDatabase(), {
   verifyToken: createSupabaseTokenVerifier(),
   adminEmails: parseAdminEmails(),
+  cronSecret: process.env.CRON_SECRET,
 });
 
 export default app;

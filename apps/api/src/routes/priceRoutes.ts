@@ -8,14 +8,10 @@ export function priceRoutes(inventoryService: InventoryService): Router {
   router.post(
     "/prices/refresh",
     asyncHandler(async (request, response) => {
-      const ids: number[] = Array.isArray(request.body?.inventoryLotIds)
+      const ids: number[] | undefined = Array.isArray(request.body?.inventoryLotIds)
         ? request.body.inventoryLotIds.map(Number)
-        : (await inventoryService.listLots()).map((lot) => lot.id);
-
-      const results = [];
-      for (const id of ids) {
-        results.push(await inventoryService.refreshLotPrice(id));
-      }
+        : undefined;
+      const results = await inventoryService.refreshPrices(ids);
 
       response.json({
         updated: results.length,

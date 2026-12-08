@@ -1,8 +1,21 @@
-import { createInventoryLotSchema } from "@mtg-inventory/shared";
+import { createInventoryLotSchema, inventoryLotSchema } from "@mtg-inventory/shared";
 import { Router } from "express";
 import { z } from "zod";
 import { asyncHandler } from "../http/asyncHandler";
 import type { InventoryService } from "../services/inventoryService";
+
+const editableLotSchema = inventoryLotSchema
+  .pick({
+    condition: true,
+    foilType: true,
+    language: true,
+    qty: true,
+    buyPricePhpPerCopy: true,
+    purchaseDate: true,
+    multiplier: true,
+    notes: true,
+  })
+  .partial();
 
 export function inventoryRoutes(inventoryService: InventoryService): Router {
   const router = Router();
@@ -51,8 +64,53 @@ export function inventoryRoutes(inventoryService: InventoryService): Router {
   router.patch(
     "/inventory/:id",
     asyncHandler(async (request, response) => {
+      const input = editableLotSchema.parse(request.body);
       response.json({
-        lot: await inventoryService.updateLot(Number(request.params.id), request.body),
+        lot: await inventoryService.updateLot(Number(request.params.id), input),
+      });
+    }),
+  );
+
+  router.get(
+    "/inventory/:id/price-history",
+    asyncHandler(async (request, response) => {
+      response.json({
+        entries: await inventoryService.priceHistory(Number(request.params.id), 60),
+      });
+    }),
+  );
+
+  router.get(
+    "/inventory/:id/tcgplayer-candidates",
+    asyncHandler(async (request, response) => {
+      const groupId = request.query.groupId ? Number(request.query.groupId) : undefined;
+      response.json(
+        await inventoryService.tcgplayerCandidates(Number(request.params.id), groupId),
+      );
+    }),
+  );
+
+  router.post(
+    "/inventory/:id/tcgplayer-link",
+    asyncHandler(async (request, response) => {
+      const { groupId, productId } = z
+        .object({ groupId: z.number().int(), productId: z.number().int() })
+        .parse(request.body);
+      response.json({
+        lot: await inventoryService.linkTcgplayerProduct(
+          Number(request.params.id),
+          groupId,
+          productId,
+        ),
+      });
+    }),
+  );
+
+  router.get(
+    "/tcgplayer/groups",
+    asyncHandler(async (request, response) => {
+      response.json({
+        groups: await inventoryService.searchTcgplayerGroups(String(request.query.q ?? "")),
       });
     }),
   );

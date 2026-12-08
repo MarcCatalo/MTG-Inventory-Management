@@ -1,6 +1,6 @@
 # MTG Inventory Manager
 
-A browser app for managing Magic: The Gathering singles inventory, Scryfall/TCGPlayer reference pricing, PHP catalog prices, sales, and profit/loss.
+A browser app for managing Magic: The Gathering singles inventory, TCGplayer listed-median pricing per print, PHP catalog prices, sales, and profit/loss.
 
 ## Project Shape
 
@@ -48,4 +48,18 @@ Tests use an in-memory Postgres (PGlite), so they don't need a database connecti
 
 In the Vercel project: import this GitHub repo, keep the root directory as the repo root, and set the
 `DATABASE_URL` environment variable to the Supabase transaction pooler connection string and
-`ADMIN_EMAILS` to the admin email(s).
+`ADMIN_EMAILS` to the admin email(s). Also set `CRON_SECRET` to a long random string: the build
+registers a daily cron (21:00 UTC, about 5am PH) that calls `/api/cron/refresh-prices` with it.
+
+## Pricing
+
+- Card data (search, prints, images, TCGplayer product ids) comes from Scryfall.
+- Prices come from TCGplayer via [TCGCSV](https://tcgcsv.com), which republishes TCGplayer's prices
+  once a day (~20:00 UTC). Each lot is tied to one TCGplayer product, so every print and finish
+  (regular, extended art, retro frame, foil, foil etched) is priced on its own.
+- Selling price = listed median (TCGCSV `midPrice`) x condition % (Settings) x multiplier, rounded to
+  the nearest PHP 10. Market price is stored and shown for reference; it is used only when a print
+  has no listed median.
+- Matching: `exact` when Scryfall gives the TCGplayer id; `approximate` when matched by name within the
+  set (e.g. The List); `unmatched` lots stay unpriced until linked from the inventory table.
+- TCGCSV has one price per print, not per condition or language.

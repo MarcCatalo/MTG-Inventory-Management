@@ -5,11 +5,18 @@ import { createPortal } from "react-dom";
 import {
   createSale,
   deleteInventoryLot,
+  fetchPriceHistory,
   fetchSales,
   fetchInventoryLots,
+  fetchTcgplayerCandidates,
+  linkTcgplayerProduct,
   refreshInventoryPrices,
+  searchTcgplayerGroups,
   updateInventoryLot,
+  type PriceHistoryEntry,
   type SaleRecord,
+  type TcgplayerCandidate,
+  type TcgplayerGroup,
 } from "../../app/apiClient";
 
 const columns = [
@@ -44,6 +51,7 @@ export function InventoryPage({ refreshKey }: InventoryPageProps) {
   const [query, setQuery] = useState("");
   const [includeSoldOut, setIncludeSoldOut] = useState(false);
   const [activeLot, setActiveLot] = useState<InventoryLot | null>(null);
+  const [linkLot, setLinkLot] = useState<InventoryLot | null>(null);
   const [editingLot, setEditingLot] = useState<InventoryLot | null>(null);
   const [saleLot, setSaleLot] = useState<InventoryLot | null>(null);
   const [bulkSaleLots, setBulkSaleLots] = useState<InventoryLot[] | null>(null);
@@ -384,7 +392,7 @@ export function InventoryPage({ refreshKey }: InventoryPageProps) {
                   <td><span className="data-chip neutral-chip">{lot.foilType}</span></td>
                   <td><span className={lot.qty > 0 ? "qty-pill" : "qty-pill empty"}>{lot.qty}</span></td>
                   <td>{formatPhp(lot.buyPricePhpPerCopy)}</td>
-                  <td>{lot.marketPriceUsd === null ? "-" : `$${lot.marketPriceUsd.toFixed(2)}`}</td>
+                  <td><PriceCell lot={lot} onLink={() => setLinkLot(lot)} /></td>
                   <td>{lot.suggestedPricePhp === null ? "-" : formatPhp(lot.suggestedPricePhp)}</td>
                   <td className={displayLotPnl(lot, realizedPnlByLot) >= 0 ? "positive" : "negative"}>
                     {formatLotPnl(lot, realizedPnlByLot)}
@@ -426,7 +434,26 @@ export function InventoryPage({ refreshKey }: InventoryPageProps) {
         </div>
       </section>
 
-      {activeLot ? <LotDetail lot={activeLot} onClose={() => setActiveLot(null)} /> : null}
+      {activeLot ? (
+        <LotDetail
+          lot={activeLot}
+          onClose={() => setActiveLot(null)}
+          onLink={() => {
+            setLinkLot(activeLot);
+            setActiveLot(null);
+          }}
+        />
+      ) : null}
+      {linkLot ? (
+        <LinkProductModal
+          lot={linkLot}
+          onClose={() => setLinkLot(null)}
+          onSaved={async () => {
+            setLinkLot(null);
+            await loadLots();
+          }}
+        />
+      ) : null}
       {editingLot ? (
         <EditLotModal
           lot={editingLot}
@@ -498,7 +525,66 @@ export function InventoryPage({ refreshKey }: InventoryPageProps) {
   );
 }
 
-function LotDetail({ lot, onClose }: { lot: InventoryLot; onClose: () => void }) {
+const matchLabels: Record<InventoryLot["tcgplayerMatch"], string> = {
+  pending: "Not matched yet (refresh prices)",
+  exact: "Exact (TCGplayer id from Scryfall)",
+  approximate: "Approximate (matched by name) - please confirm",
+  manual: "Linked by you",
+  unmatched: "No TCGplayer product linked",
+};
+
+function formatUsd(value: number | null): string {
+  return value === null ? "-" : `$${value.toFixed(2)}`;
+}
+
+/** Listed median with market price underneath, plus a match warning when needed. */
+function PriceCell({ lot, onLink }: { lot: InventoryLot; onLink: () => void }) {
+  const badge =
+    lot.tcgplayerMatch === "approximate"
+      ? { label: "approx", title: "Matched by card name. Click to confirm or change the TCGplayer product." }
+      : lot.tcgplayerMatch === "unmatched"
+        ? { label: "link needed", title: "No TCGplayer product found. Click to pick one." }
+        : null;
+  return (
+    <div className="price-cell">
+      <span>{formatUsd(lot.listedMedianUsd)}</span>
+      {lot.marketPriceUsd !== null ? (
+        <small className="muted">mkt {formatUsd(lot.marketPriceUsd)}</small>
+      ) : null}
+      {badge ? (
+        <button
+          className={`match-badge ${lot.tcgplayerMatch}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            onLink();
+          }}
+          title={badge.title}
+          type="button"
+        >
+          {badge.label}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function LotDetail({
+  lot,
+  onClose,
+  onLink,
+}: {
+  lot: InventoryLot;
+  onClose: () => void;
+  onLink: () => void;
+}) {
+  const [history, setHistory] = useState<PriceHistoryEntry[] | null>(null);
+
+  useEffect(() => {
+    fetchPriceHistory(lot.id)
+      .then((entries) => setHistory(entries.filter((entry) => entry.status === "success").slice(0, 10)))
+      .catch(() => setHistory([]));
+  }, [lot.id]);
+
   return (
     <div className="modal-backdrop">
       <section className="modal lot-detail page-motion">
@@ -516,12 +602,210 @@ function LotDetail({ lot, onClose }: { lot: InventoryLot; onClose: () => void })
             <dt>Condition / foil</dt><dd>{lot.condition} / {lot.foilType}</dd>
             <dt>Quantity</dt><dd>{lot.qty}</dd>
             <dt>Bought price</dt><dd>{formatPhp(lot.buyPricePhpPerCopy)} per copy</dd>
-            <dt>Listed median today</dt><dd>{lot.marketPriceUsd === null ? "-" : `$${lot.marketPriceUsd.toFixed(2)}`}</dd>
+            <dt>TCGplayer listed median</dt><dd>{formatUsd(lot.listedMedianUsd)}</dd>
+            <dt>TCGplayer market price</dt><dd>{formatUsd(lot.marketPriceUsd)}</dd>
+            <dt>Lowest listing</dt><dd>{formatUsd(lot.lowPriceUsd)}</dd>
             <dt>Multiplier</dt><dd>{lot.multiplier}</dd>
             <dt>Selling price</dt><dd>{lot.suggestedPricePhp === null ? "-" : formatPhp(lot.suggestedPricePhp)}</dd>
+            <dt>TCGplayer product</dt>
+            <dd>
+              {matchLabels[lot.tcgplayerMatch]}
+              {lot.tcgplayerUrl ? (
+                <>
+                  {" · "}
+                  <a href={lot.tcgplayerUrl} rel="noreferrer" target="_blank">View on TCGplayer</a>
+                </>
+              ) : null}
+              {" · "}
+              <button className="link-button" onClick={onLink} type="button">Change</button>
+            </dd>
+            <dt>Prices updated</dt><dd>{lot.priceLastUpdated ? new Date(lot.priceLastUpdated).toLocaleString() : "-"}</dd>
             <dt>Notes</dt><dd>{lot.notes || "-"}</dd>
           </dl>
         </div>
+        <div className="price-history">
+          <h3>Price history (listed median)</h3>
+          {history === null ? (
+            <p className="muted">Loading...</p>
+          ) : history.length === 0 ? (
+            <p className="muted">No price history yet.</p>
+          ) : (
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Listed median</th><th>Market</th><th>Selling price</th></tr>
+              </thead>
+              <tbody>
+                {history.map((entry) => (
+                  <tr key={entry.id}>
+                    <td>{new Date(entry.sourceUpdatedAt ?? entry.fetchedAt).toLocaleDateString()}</td>
+                    <td>{formatUsd(entry.listedMedianUsd)}</td>
+                    <td>{formatUsd(entry.marketPriceUsd)}</td>
+                    <td>{entry.suggestedPricePhpRounded === null ? "-" : formatPhp(entry.suggestedPricePhpRounded)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+    </div>
+  );
+}
+
+/** Lets the admin confirm or pick the TCGplayer product a lot is priced from. */
+function LinkProductModal({
+  lot,
+  onClose,
+  onSaved,
+}: {
+  lot: InventoryLot;
+  onClose: () => void;
+  onSaved: () => void | Promise<void>;
+}) {
+  const [group, setGroup] = useState<TcgplayerGroup | null>(null);
+  const [products, setProducts] = useState<TcgplayerCandidate[] | null>(null);
+  const [filter, setFilter] = useState(lot.cardName);
+  const [setQuery, setSetQuery] = useState("");
+  const [setResults, setSetResults] = useState<TcgplayerGroup[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [savingId, setSavingId] = useState<number | null>(null);
+
+  async function loadCandidates(groupId?: number) {
+    setProducts(null);
+    setError(null);
+    try {
+      const result = await fetchTcgplayerCandidates(lot.id, groupId);
+      setGroup(result.group);
+      setProducts(result.products);
+    } catch {
+      setError("Could not load TCGplayer products.");
+      setProducts([]);
+    }
+  }
+
+  useEffect(() => {
+    void loadCandidates();
+  }, [lot.id]);
+
+  async function handleSetSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    try {
+      setSetResults(await searchTcgplayerGroups(setQuery));
+    } catch {
+      setError("Could not search TCGplayer sets.");
+    }
+  }
+
+  async function handleLink(product: TcgplayerCandidate) {
+    if (!group) {
+      return;
+    }
+    setSavingId(product.productId);
+    try {
+      await linkTcgplayerProduct(lot.id, group.groupId, product.productId);
+      await onSaved();
+    } catch {
+      setError("Could not link that product.");
+      setSavingId(null);
+    }
+  }
+
+  const needle = filter.trim().toLowerCase();
+  const visible = (products ?? [])
+    .filter((product) => !needle || product.name.toLowerCase().includes(needle))
+    .slice(0, 60);
+
+  return (
+    <div className="modal-backdrop">
+      <section className="modal link-product page-motion">
+        <header className="drawer-header">
+          <div>
+            <p className="eyebrow">
+              {lot.setCode.toUpperCase()} #{lot.collectorNumber} · {lot.foilType}
+            </p>
+            <h2>Link {lot.cardName} to TCGplayer</h2>
+          </div>
+          <button className="button" onClick={onClose} type="button">Close</button>
+        </header>
+        <p className="muted">
+          Pick the exact TCGplayer product for this print. Its listed median will
+          price this lot from now on. Currently: {matchLabels[lot.tcgplayerMatch]}.
+        </p>
+        <form className="link-product-search" onSubmit={handleSetSearch}>
+          <label>
+            TCGplayer set
+            <input
+              onChange={(event) => setSetQuery(event.target.value)}
+              placeholder={group ? group.name : "Search sets, e.g. The List"}
+              value={setQuery}
+            />
+          </label>
+          <button className="button" type="submit">Find set</button>
+        </form>
+        {setResults.length > 0 ? (
+          <div className="link-product-sets">
+            {setResults.map((result) => (
+              <button
+                className="button button-small"
+                key={result.groupId}
+                onClick={() => {
+                  setSetResults([]);
+                  setSetQuery("");
+                  void loadCandidates(result.groupId);
+                }}
+                type="button"
+              >
+                {result.name}
+                {result.abbreviation ? ` (${result.abbreviation})` : ""}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <label>
+          Filter products{group ? ` in ${group.name}` : ""}
+          <input onChange={(event) => setFilter(event.target.value)} value={filter} />
+        </label>
+        {error ? <p className="negative">{error}</p> : null}
+        {products === null ? (
+          <p className="muted">Loading TCGplayer products...</p>
+        ) : !group ? (
+          <p className="muted">No TCGplayer set found for this card. Search for the set above.</p>
+        ) : visible.length === 0 ? (
+          <p className="muted">No products match. Clear the filter or try another set.</p>
+        ) : (
+          <div className="table-scroll">
+            <table>
+              <thead>
+                <tr><th>Product</th><th>#</th><th>Listed median</th><th>Market</th><th /></tr>
+              </thead>
+              <tbody>
+                {visible.map((product) => (
+                  <tr key={product.productId}>
+                    <td>
+                      <a href={product.url} rel="noreferrer" target="_blank">{product.name}</a>
+                      {product.productId === lot.tcgplayerProductId ? (
+                        <span className="data-chip neutral-chip"> current</span>
+                      ) : null}
+                    </td>
+                    <td>{product.number ?? "-"}</td>
+                    <td>{formatUsd(product.listedMedianUsd)}</td>
+                    <td>{formatUsd(product.marketPriceUsd)}</td>
+                    <td>
+                      <button
+                        className="button button-small button-primary"
+                        disabled={savingId !== null}
+                        onClick={() => void handleLink(product)}
+                        type="button"
+                      >
+                        {savingId === product.productId ? "Linking..." : "Use this"}
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
       </section>
     </div>
   );

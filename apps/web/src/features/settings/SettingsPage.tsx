@@ -7,6 +7,24 @@ import {
   updateSettings,
 } from "../../app/apiClient";
 
+const CONDITION_KEYS = [
+  ["NM", "condition_pct_nm"],
+  ["LP", "condition_pct_lp"],
+  ["MP", "condition_pct_mp"],
+  ["HP", "condition_pct_hp"],
+  ["DMG", "condition_pct_dmg"],
+] as const;
+
+type ConditionPctKey = (typeof CONDITION_KEYS)[number][1];
+
+const DEFAULT_CONDITION_PCT: Record<ConditionPctKey, string> = {
+  condition_pct_nm: "100",
+  condition_pct_lp: "85",
+  condition_pct_mp: "70",
+  condition_pct_hp: "55",
+  condition_pct_dmg: "40",
+};
+
 interface SettingsPageProps {
   isDarkMode: boolean;
   setIsDarkMode: (value: boolean) => void | Promise<void>;
@@ -24,6 +42,7 @@ export function SettingsPage({
   const [priceRefreshHours, setPriceRefreshHours] = useState("24");
   const [defaultCondition, setDefaultCondition] = useState("NM");
   const [defaultLanguage, setDefaultLanguage] = useState("en");
+  const [conditionPct, setConditionPct] = useState(DEFAULT_CONDITION_PCT);
   const [status, setStatus] = useState<string | null>(null);
 
   useEffect(() => {
@@ -34,6 +53,13 @@ export function SettingsPage({
         setPriceRefreshHours(settings.price_refresh_hours);
         setDefaultCondition(settings.default_condition);
         setDefaultLanguage(settings.default_language);
+        setConditionPct({
+          condition_pct_nm: settings.condition_pct_nm,
+          condition_pct_lp: settings.condition_pct_lp,
+          condition_pct_mp: settings.condition_pct_mp,
+          condition_pct_hp: settings.condition_pct_hp,
+          condition_pct_dmg: settings.condition_pct_dmg,
+        });
       })
       .catch(() => setStatus("Could not load saved settings."));
   }, []);
@@ -46,11 +72,20 @@ export function SettingsPage({
       return;
     }
     const multiplierChanged = multiplier !== Number(savedMultiplier);
+    const invalidPct = Object.values(conditionPct).some((value) => {
+      const pct = Number(value);
+      return value.trim() === "" || !Number.isFinite(pct) || pct < 0 || pct > 200;
+    });
+    if (invalidPct) {
+      setStatus("Condition percentages must be numbers from 0 to 200.");
+      return;
+    }
     const settings = await updateSettings({
       default_multiplier: defaultMultiplier,
       price_refresh_hours: priceRefreshHours,
       default_condition: defaultCondition,
       default_language: defaultLanguage,
+      ...conditionPct,
       theme: isDarkMode ? "dark" : "light",
     });
     setSavedMultiplier(settings.default_multiplier);
@@ -141,6 +176,28 @@ export function SettingsPage({
       </div>
 
       <div className="panel settings-panel">
+        <h2>Condition pricing</h2>
+        <p className="muted">
+          Percent of the TCGplayer listed median each condition sells for. It
+          is applied before the multiplier, and saving recalculates every
+          lot&apos;s selling price.
+        </p>
+        {CONDITION_KEYS.map(([label, key]) => (
+          <label key={key}>
+            {label} %
+            <input
+              aria-label={`${label} percent of listed median`}
+              inputMode="decimal"
+              onChange={(event) =>
+                setConditionPct((current) => ({ ...current, [key]: event.target.value }))
+              }
+              value={conditionPct[key]}
+            />
+          </label>
+        ))}
+      </div>
+
+      <div className="panel settings-panel">
         <h2>Appearance and data</h2>
         <label className="setting-switch">
           <Moon size={16} />
@@ -154,8 +211,9 @@ export function SettingsPage({
           />
         </label>
         <p className="muted">
-          Active price source: Scryfall / TCGPlayer listed median. Direct
-          TCGPlayer credentials can be added in a future update.
+          Price source: TCGplayer listed median for each exact print, via
+          TCGCSV. Prices update daily around 5am PH time, or press Refresh on
+          the inventory page.
         </p>
         {status ? <p className="muted">{status}</p> : null}
         <button className="button button-primary" type="submit">

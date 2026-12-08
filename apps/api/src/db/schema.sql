@@ -104,6 +104,26 @@ CREATE TABLE IF NOT EXISTS import_rows (
 );
 CREATE INDEX IF NOT EXISTS import_rows_batch_idx ON import_rows (import_batch_id);
 
+-- TCGplayer pricing via TCGCSV (added 2026-12). Idempotent so this whole file
+-- can be re-run against an existing database as the migration.
+ALTER TABLE inventory_lots ADD COLUMN IF NOT EXISTS tcgplayer_etched_id INTEGER;
+ALTER TABLE inventory_lots ADD COLUMN IF NOT EXISTS tcgplayer_product_id INTEGER;
+ALTER TABLE inventory_lots ADD COLUMN IF NOT EXISTS tcgplayer_group_id INTEGER;
+ALTER TABLE inventory_lots ADD COLUMN IF NOT EXISTS tcgplayer_url TEXT;
+ALTER TABLE inventory_lots ADD COLUMN IF NOT EXISTS tcgplayer_match TEXT NOT NULL DEFAULT 'pending';
+ALTER TABLE inventory_lots ADD COLUMN IF NOT EXISTS listed_median_usd DOUBLE PRECISION;
+ALTER TABLE inventory_lots ADD COLUMN IF NOT EXISTS low_price_usd DOUBLE PRECISION;
+
+ALTER TABLE price_history ADD COLUMN IF NOT EXISTS listed_median_usd DOUBLE PRECISION;
+ALTER TABLE price_history ADD COLUMN IF NOT EXISTS low_price_usd DOUBLE PRECISION;
+ALTER TABLE price_history ADD COLUMN IF NOT EXISTS condition_pct_used DOUBLE PRECISION;
+ALTER TABLE price_history ADD COLUMN IF NOT EXISTS price_basis TEXT;
+ALTER TABLE price_history ADD COLUMN IF NOT EXISTS tcgplayer_product_id INTEGER;
+-- TCGCSV's last-updated timestamp; one history row per lot per TCGCSV update.
+ALTER TABLE price_history ADD COLUMN IF NOT EXISTS source_updated_at TEXT;
+CREATE INDEX IF NOT EXISTS price_history_lot_source_idx
+  ON price_history (inventory_lot_id, source_updated_at);
+
 -- Only the API server (direct Postgres connection) touches these tables.
 -- RLS with no policies blocks Supabase's public REST/anon access entirely.
 ALTER TABLE inventory_lots ENABLE ROW LEVEL SECURITY;
@@ -121,5 +141,13 @@ INSERT INTO settings (key, value) VALUES
   ('default_condition', 'NM'),
   ('theme', 'system'),
   ('price_provider', 'scryfall'),
-  ('future_tcgplayer_enabled', 'false')
+  ('future_tcgplayer_enabled', 'false'),
+  ('condition_pct_nm', '100'),
+  ('condition_pct_lp', '85'),
+  ('condition_pct_mp', '70'),
+  ('condition_pct_hp', '55'),
+  ('condition_pct_dmg', '40')
 ON CONFLICT (key) DO NOTHING;
+
+-- Prices now come from TCGplayer via TCGCSV.
+UPDATE settings SET value = 'tcgcsv' WHERE key = 'price_provider' AND value = 'scryfall';
