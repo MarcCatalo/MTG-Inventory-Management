@@ -11,6 +11,7 @@ export interface CardPrint {
   id: string;
   oracleId: string | null;
   tcgplayerId: number | null;
+  tcgplayerEtchedId: number | null;
   name: string;
   setCode: string;
   setName: string;
@@ -93,6 +94,87 @@ export async function updateInventoryLot(
   assertOk(response);
   const body = (await response.json()) as { lot: InventoryLot };
   return body.lot;
+}
+
+export async function applyMultiplierToAllLots(multiplier: number): Promise<number> {
+  const response = await apiFetch("/api/inventory/apply-multiplier", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ multiplier }),
+  });
+  assertOk(response);
+  const body = (await response.json()) as { updated: number };
+  return body.updated;
+}
+
+export interface TcgplayerGroup {
+  groupId: number;
+  name: string;
+  abbreviation: string | null;
+}
+
+export interface TcgplayerCandidate {
+  productId: number;
+  name: string;
+  number: string | null;
+  url: string;
+  listedMedianUsd: number | null;
+  marketPriceUsd: number | null;
+  likelyMatch: boolean;
+}
+
+export interface PriceHistoryEntry {
+  id: number;
+  listedMedianUsd: number | null;
+  marketPriceUsd: number | null;
+  conditionPctUsed: number | null;
+  multiplierUsed: number;
+  priceBasis: "listed_median" | "market" | null;
+  suggestedPricePhpRounded: number | null;
+  fetchedAt: string;
+  sourceUpdatedAt: string | null;
+  status: "success" | "missing_price" | "failed";
+  errorMessage: string | null;
+}
+
+export async function fetchTcgplayerCandidates(
+  lotId: number,
+  groupId?: number,
+): Promise<{ group: TcgplayerGroup | null; products: TcgplayerCandidate[] }> {
+  const query = groupId ? `?groupId=${groupId}` : "";
+  const response = await apiFetch(`/api/inventory/${lotId}/tcgplayer-candidates${query}`);
+  assertOk(response);
+  return (await response.json()) as {
+    group: TcgplayerGroup | null;
+    products: TcgplayerCandidate[];
+  };
+}
+
+export async function searchTcgplayerGroups(query: string): Promise<TcgplayerGroup[]> {
+  const params = new URLSearchParams({ q: query });
+  const response = await apiFetch(`/api/tcgplayer/groups?${params.toString()}`);
+  assertOk(response);
+  return ((await response.json()) as { groups: TcgplayerGroup[] }).groups;
+}
+
+export async function linkTcgplayerProduct(
+  lotId: number,
+  groupId: number,
+  productId: number,
+): Promise<InventoryLot> {
+  const response = await apiFetch(`/api/inventory/${lotId}/tcgplayer-link`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ groupId, productId }),
+  });
+  assertOk(response);
+  return ((await response.json()) as { lot: InventoryLot }).lot;
+}
+
+export async function fetchPriceHistory(lotId: number): Promise<PriceHistoryEntry[]> {
+  const response = await apiFetch(`/api/inventory/${lotId}/price-history`);
+  assertOk(response);
+  return ((await response.json()) as { entries: PriceHistoryEntry[] }).entries;
 }
 
 export async function deleteInventoryLot(id: number): Promise<void> {

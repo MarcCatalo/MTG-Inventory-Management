@@ -107,6 +107,7 @@ export function AddCardPanel({ defaultMultiplier, onClose, onSaved }: AddCardPan
       scryfallId: selectedPrint.id,
       oracleId: selectedPrint.oracleId,
       tcgplayerId: selectedPrint.tcgplayerId,
+      tcgplayerEtchedId: selectedPrint.tcgplayerEtchedId,
       cardName: selectedPrint.name,
       setCode: selectedPrint.setCode,
       setName: selectedPrint.setName,

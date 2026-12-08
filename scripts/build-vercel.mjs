@@ -62,6 +62,9 @@ writeFileSync(
         { handle: "filesystem" },
         { src: "^/.*$", dest: "/index.html" },
       ],
+      // Daily price refresh at 21:00 UTC (~5am PH), after TCGCSV's ~20:00 UTC
+      // update. Vercel sends "Authorization: Bearer $CRON_SECRET".
+      crons: [{ path: "/api/cron/refresh-prices", schedule: "0 21 * * *" }],
     },
     null,
     2,

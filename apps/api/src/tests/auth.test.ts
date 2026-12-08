@@ -5,6 +5,7 @@ import type { TokenVerifier } from "../http/auth";
 import { parseAdminEmails } from "../http/auth";
 import { InventoryRepository } from "../repositories/inventoryRepository";
 import { createTestDatabase } from "./testDatabase";
+import { FakeIdLookup, FakeTcgcsv } from "./fakeTcgcsv";
 
 const tokens: Record<string, string> = {
   "admin-token": "Owner@Example.com",
@@ -37,10 +38,15 @@ async function setup() {
     notes: "private note",
   });
 
-  return createApp(db, {
-    verifyToken: fakeVerifier,
-    adminEmails: parseAdminEmails(" owner@example.com "),
-  });
+  return createApp(
+    db,
+    {
+      verifyToken: fakeVerifier,
+      adminEmails: parseAdminEmails(" owner@example.com "),
+      cronSecret: "cron-secret",
+    },
+    { tcgcsv: new FakeTcgcsv(), idLookup: new FakeIdLookup() },
+  );
 }
 
 describe("admin authentication", () => {
@@ -102,5 +108,43 @@ describe("public catalog", () => {
   it("keeps health public", async () => {
     const app = await setup();
     expect((await request(app).get("/api/health")).status).toBe(200);
+  });
+});
+
+describe("scheduled price refresh", () => {
+  it("refuses calls without the cron secret", async () => {
+    const app = await setup();
+    expect((await request(app).get("/api/cron/refresh-prices")).status).toBe(401);
+    expect(
+      (
+        await request(app)
+          .get("/api/cron/refresh-prices")
+          .set("Authorization", "Bearer admin-token")
+      ).status,
+    ).toBe(401);
+  });
+
+  it("refuses everything when no cron secret is configured", async () => {
+    const db = await createTestDatabase();
+    const app = createApp(
+      db,
+      { verifyToken: fakeVerifier, adminEmails: parseAdminEmails("owner@example.com") },
+      { tcgcsv: new FakeTcgcsv(), idLookup: new FakeIdLookup() },
+    );
+    const response = await request(app)
+      .get("/api/cron/refresh-prices")
+      .set("Authorization", "Bearer undefined");
+    expect(response.status).toBe(401);
+  });
+
+  it("refreshes prices with the cron secret", async () => {
+    const app = await setup();
+    const response = await request(app)
+      .get("/api/cron/refresh-prices")
+      .set("Authorization", "Bearer cron-secret");
+
+    expect(response.status).toBe(200);
+    // The seeded Counterspell has no TCGplayer id and isn't in the fixture.
+    expect(response.body).toMatchObject({ refreshed: 1, priced: 0, unmatched: 1 });
   });
 });

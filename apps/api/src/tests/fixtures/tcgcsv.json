@@ -1,0 +1,276 @@
+{
+ "note": "Real TCGCSV responses (category 1, MTG) trimmed to a few products, captured 2026-12-08.",
+ "lastUpdated": "2026-12-07T20:06:16+0000",
+ "groups": [
+  {
+   "groupId": 22875,
+   "name": "March of the Machine",
+   "abbreviation": "MOM"
+  },
+  {
+   "groupId": 2809,
+   "name": "Modern Horizons 2",
+   "abbreviation": "MH2"
+  },
+  {
+   "groupId": 2715,
+   "name": "The List Reprints",
+   "abbreviation": "LIST"
+  }
+ ],
+ "products": {
+  "2809": [
+   {
+    "productId": 239403,
+    "name": "Profane Tutor",
+    "groupId": 2809,
+    "url": "https://www.tcgplayer.com/product/239403/magic-modern-horizons-2-profane-tutor",
+    "extendedData": [
+     {
+      "name": "Rarity",
+      "displayName": "Rarity",
+      "value": "R"
+     },
+     {
+      "name": "Number",
+      "displayName": "#",
+      "value": "97"
+     }
+    ]
+   },
+   {
+    "productId": 239410,
+    "name": "Profane Tutor (Retro Frame)",
+    "groupId": 2809,
+    "url": "https://www.tcgplayer.com/product/239410/magic-modern-horizons-2-profane-tutor-retro-frame",
+    "extendedData": [
+     {
+      "name": "Rarity",
+      "displayName": "Rarity",
+      "value": "R"
+     },
+     {
+      "name": "Number",
+      "displayName": "#",
+      "value": "401"
+     }
+    ]
+   },
+   {
+    "productId": 239413,
+    "name": "Profane Tutor (Extended Art)",
+    "groupId": 2809,
+    "url": "https://www.tcgplayer.com/product/239413/magic-modern-horizons-2-profane-tutor-extended-art",
+    "extendedData": [
+     {
+      "name": "Rarity",
+      "displayName": "Rarity",
+      "value": "R"
+     },
+     {
+      "name": "Number",
+      "displayName": "#",
+      "value": "452"
+     }
+    ]
+   },
+   {
+    "productId": 239429,
+    "name": "Profane Tutor (Retro Frame) (Foil Etched)",
+    "groupId": 2809,
+    "url": "https://www.tcgplayer.com/product/239429/magic-modern-horizons-2-profane-tutor-retro-frame-foil-etched",
+    "extendedData": [
+     {
+      "name": "Rarity",
+      "displayName": "Rarity",
+      "value": "R"
+     },
+     {
+      "name": "Number",
+      "displayName": "#",
+      "value": "401"
+     }
+    ]
+   }
+  ],
+  "2715": [
+   {
+    "productId": 202788,
+    "name": "Evolving Wilds (C18)",
+    "groupId": 2715,
+    "url": "https://www.tcgplayer.com/product/202788/magic-the-list-reprints-evolving-wilds-c18",
+    "extendedData": [
+     {
+      "name": "Rarity",
+      "displayName": "Rarity",
+      "value": "C"
+     },
+     {
+      "name": "Number",
+      "displayName": "#",
+      "value": "245"
+     }
+    ]
+   },
+   {
+    "productId": 203671,
+    "name": "Archaeomancer",
+    "groupId": 2715,
+    "url": "https://www.tcgplayer.com/product/203671/magic-the-list-reprints-archaeomancer",
+    "extendedData": [
+     {
+      "name": "Rarity",
+      "displayName": "Rarity",
+      "value": "C"
+     },
+     {
+      "name": "Number",
+      "displayName": "#",
+      "value": "81"
+     }
+    ]
+   },
+   {
+    "productId": 496274,
+    "name": "Evolving Wilds (RIX)",
+    "groupId": 2715,
+    "url": "https://www.tcgplayer.com/product/496274/magic-the-list-reprints-evolving-wilds-rix",
+    "extendedData": [
+     {
+      "name": "Rarity",
+      "displayName": "Rarity",
+      "value": "C"
+     },
+     {
+      "name": "Number",
+      "displayName": "#",
+      "value": "186"
+     }
+    ]
+   },
+   {
+    "productId": 721478,
+    "name": "Evolving Wilds (LCC)",
+    "groupId": 2715,
+    "url": "https://www.tcgplayer.com/product/721478/magic-the-list-reprints-evolving-wilds-lcc",
+    "extendedData": [
+     {
+      "name": "Rarity",
+      "displayName": "Rarity",
+      "value": "C"
+     },
+     {
+      "name": "Number",
+      "displayName": "#",
+      "value": "328"
+     }
+    ]
+   }
+  ]
+ },
+ "prices": {
+  "2809": [
+   {
+    "productId": 239403,
+    "lowPrice": 2.66,
+    "midPrice": 4.21,
+    "highPrice": 49.99,
+    "marketPrice": 3.43,
+    "directLowPrice": 4.49,
+    "subTypeName": "Normal"
+   },
+   {
+    "productId": 239403,
+    "lowPrice": 3.43,
+    "midPrice": 5.32,
+    "highPrice": 30.17,
+    "marketPrice": 5.03,
+    "directLowPrice": 5.35,
+    "subTypeName": "Foil"
+   },
+   {
+    "productId": 239410,
+    "lowPrice": 3.08,
+    "midPrice": 4.8,
+    "highPrice": 19.74,
+    "marketPrice": 4.11,
+    "directLowPrice": null,
+    "subTypeName": "Normal"
+   },
+   {
+    "productId": 239410,
+    "lowPrice": 3.25,
+    "midPrice": 5.86,
+    "highPrice": 23.73,
+    "marketPrice": 5.86,
+    "directLowPrice": 6.79,
+    "subTypeName": "Foil"
+   },
+   {
+    "productId": 239413,
+    "lowPrice": 5.0,
+    "midPrice": 6.79,
+    "highPrice": 999.0,
+    "marketPrice": 5.76,
+    "directLowPrice": 6.11,
+    "subTypeName": "Foil"
+   },
+   {
+    "productId": 239413,
+    "lowPrice": 2.99,
+    "midPrice": 4.87,
+    "highPrice": 25.34,
+    "marketPrice": 4.42,
+    "directLowPrice": 4.08,
+    "subTypeName": "Normal"
+   },
+   {
+    "productId": 239429,
+    "lowPrice": 4.05,
+    "midPrice": 6.0,
+    "highPrice": 39.67,
+    "marketPrice": 5.16,
+    "directLowPrice": 6.12,
+    "subTypeName": "Foil"
+   }
+  ],
+  "2715": [
+   {
+    "productId": 202788,
+    "lowPrice": 0.67,
+    "midPrice": 0.97,
+    "highPrice": 96.95,
+    "marketPrice": 0.72,
+    "directLowPrice": null,
+    "subTypeName": "Normal"
+   },
+   {
+    "productId": 203671,
+    "lowPrice": 0.2,
+    "midPrice": 0.37,
+    "highPrice": 1.9,
+    "marketPrice": 0.29,
+    "directLowPrice": null,
+    "subTypeName": "Normal"
+   },
+   {
+    "productId": 496274,
+    "lowPrice": 0.1,
+    "midPrice": 0.34,
+    "highPrice": 19.95,
+    "marketPrice": 0.23,
+    "directLowPrice": 0.1,
+    "subTypeName": "Normal"
+   },
+   {
+    "productId": 721478,
+    "lowPrice": 0.01,
+    "midPrice": 0.31,
+    "highPrice": 19.95,
+    "marketPrice": 0.21,
+    "directLowPrice": null,
+    "subTypeName": "Normal"
+   }
+  ]
+ }
+}

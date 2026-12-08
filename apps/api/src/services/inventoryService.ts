@@ -3,15 +3,18 @@ import type {
   InventoryLot,
 } from "@mtg-inventory/shared";
 import type {
+  EditableLotFields,
   InventoryRepository,
   ListLotsOptions,
 } from "../repositories/inventoryRepository";
-import type { PricingService } from "./pricingService";
+import type { PriceHistoryRepository } from "../repositories/priceHistoryRepository";
+import type { TcgcsvPricingService } from "./tcgcsvPricingService";
 
 export class InventoryService {
   constructor(
     private readonly inventoryRepository: InventoryRepository,
-    private readonly pricingService: PricingService,
+    private readonly pricingService: TcgcsvPricingService,
+    private readonly priceHistoryRepository: PriceHistoryRepository,
   ) {}
 
   createLot(input: CreateInventoryLotInput): Promise<InventoryLot> {
@@ -26,11 +29,25 @@ export class InventoryService {
     return this.inventoryRepository.getById(id);
   }
 
-  updateLot(
-    id: number,
-    input: Parameters<InventoryRepository["update"]>[1],
-  ): Promise<InventoryLot> {
-    return this.inventoryRepository.update(id, input);
+  /** Saves edits, then recalculates the selling price (multiplier/condition may have changed). */
+  async updateLot(id: number, input: EditableLotFields): Promise<InventoryLot> {
+    const lot = await this.inventoryRepository.update(id, input);
+    await this.pricingService.recalculate([lot]);
+    return this.inventoryRepository.getById(id);
+  }
+
+  /** Sets one multiplier on every lot and recalculates every selling price. */
+  async applyMultiplierToAll(multiplier: number): Promise<number> {
+    const lots = await this.inventoryRepository.setMultiplierForAll(multiplier);
+    await this.pricingService.recalculate(lots);
+    return lots.length;
+  }
+
+  /** Recalculates every lot's selling price from stored prices (e.g. condition % changed). */
+  async recalculateAll(): Promise<void> {
+    await this.pricingService.recalculate(
+      await this.inventoryRepository.list({ includeSoldOut: true }),
+    );
   }
 
   deleteLot(id: number): Promise<void> {
@@ -38,6 +55,34 @@ export class InventoryService {
   }
 
   async refreshLotPrice(id: number): Promise<InventoryLot> {
-    return this.pricingService.refreshLotPrice(await this.getLot(id));
+    const [lot] = await this.pricingService.refreshLots([await this.getLot(id)]);
+    if (!lot) {
+      throw new Error(`Inventory lot ${id} was not found`);
+    }
+    return lot;
+  }
+
+  /** Refreshes the given lots, or every in-stock lot when no ids are given. */
+  async refreshPrices(ids?: number[]): Promise<InventoryLot[]> {
+    const lots = ids
+      ? await this.inventoryRepository.getByIds(ids)
+      : await this.inventoryRepository.list();
+    return this.pricingService.refreshLots(lots);
+  }
+
+  linkTcgplayerProduct(id: number, groupId: number, productId: number) {
+    return this.pricingService.linkProduct(id, groupId, productId);
+  }
+
+  async tcgplayerCandidates(id: number, groupId?: number) {
+    return this.pricingService.candidates(await this.getLot(id), groupId);
+  }
+
+  searchTcgplayerGroups(query: string) {
+    return this.pricingService.searchGroups(query);
+  }
+
+  priceHistory(id: number, limit?: number) {
+    return this.priceHistoryRepository.listForLot(id, limit);
   }
 }

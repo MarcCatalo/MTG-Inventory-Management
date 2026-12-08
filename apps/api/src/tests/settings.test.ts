@@ -14,7 +14,12 @@ describe("settings service", () => {
       default_language: "en",
       default_condition: "NM",
       theme: "system",
-      price_provider: "scryfall",
+      price_provider: "tcgcsv",
+      condition_pct_nm: "100",
+      condition_pct_lp: "85",
+      condition_pct_mp: "70",
+      condition_pct_hp: "55",
+      condition_pct_dmg: "40",
       future_tcgplayer_enabled: "false",
     });
   });
