@@ -110,6 +110,34 @@ describe("inventory lots and price snapshots", () => {
       suggestedPricePhpRounded: 360,
     });
   });
+
+  it("recalculates the selling price when a lot's multiplier is edited", async () => {
+    const { inventoryService } = await createServices(new FixedPriceProvider(6.25));
+    const lot = await inventoryService.createLot(baseLotInput);
+    await inventoryService.refreshLotPrice(lot.id);
+
+    const updated = await inventoryService.updateLot(lot.id, { multiplier: 60 });
+
+    expect(updated.multiplier).toBe(60);
+    expect(updated.suggestedPricePhp).toBe(380); // 6.25 x 60 = 375 -> 380
+  });
+
+  it("applies one multiplier to every lot and recalculates prices", async () => {
+    const { inventoryService } = await createServices(new FixedPriceProvider(6.25));
+    const priced = await inventoryService.createLot(baseLotInput);
+    await inventoryService.refreshLotPrice(priced.id);
+    const unpriced = await inventoryService.createLot({ ...baseLotInput, multiplier: 50 });
+
+    const count = await inventoryService.applyMultiplierToAll(56);
+
+    expect(count).toBe(2);
+    const pricedAfter = await inventoryService.getLot(priced.id);
+    const unpricedAfter = await inventoryService.getLot(unpriced.id);
+    expect(pricedAfter.multiplier).toBe(56);
+    expect(pricedAfter.suggestedPricePhp).toBe(350); // 6.25 x 56 = 350
+    expect(unpricedAfter.multiplier).toBe(56);
+    expect(unpricedAfter.suggestedPricePhp).toBeNull();
+  });
 });
 
 class FixedPriceProvider implements CardPriceProvider {

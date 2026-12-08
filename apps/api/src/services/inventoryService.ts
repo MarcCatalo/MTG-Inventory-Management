@@ -33,6 +33,10 @@ export class InventoryService {
     return this.inventoryRepository.update(id, input);
   }
 
+  applyMultiplierToAll(multiplier: number): Promise<number> {
+    return this.inventoryRepository.applyMultiplierToAll(multiplier);
+  }
+
   deleteLot(id: number): Promise<void> {
     return this.inventoryRepository.delete(id);
   }

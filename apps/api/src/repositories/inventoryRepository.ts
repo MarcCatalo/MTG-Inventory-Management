@@ -1,6 +1,7 @@
-import type {
-  CreateInventoryLotInput,
-  InventoryLot,
+import {
+  calculateSuggestedPricePhp,
+  type CreateInventoryLotInput,
+  type InventoryLot,
 } from "@mtg-inventory/shared";
 import { firstRow, type Db } from "../db/connection";
 
@@ -124,6 +125,12 @@ export class InventoryRepository {
   ): Promise<InventoryLot> {
     const current = await this.getById(id);
     const next = { ...current, ...input };
+    // The selling price is derived from market price x multiplier, so it must
+    // follow the multiplier whenever the lot is edited.
+    const suggestedPricePhp =
+      next.marketPriceUsd === null
+        ? null
+        : calculateSuggestedPricePhp(next.marketPriceUsd, next.multiplier).rounded;
 
     const rows = await this.db.query<InventoryLotRow>(
       `
@@ -138,6 +145,7 @@ export class InventoryRepository {
           multiplier = $8,
           notes = $9,
           is_sold_out = $10,
+          suggested_price_php = $11,
           updated_at = ${NOW_UTC_TEXT}
         WHERE id = $1
         RETURNING *
@@ -153,10 +161,35 @@ export class InventoryRepository {
         next.multiplier,
         next.notes ?? null,
         next.qty <= 0,
+        suggestedPricePhp,
       ],
     );
 
     return mapInventoryLotRow(firstRow(rows, `Inventory lot ${id}`));
+  }
+
+  /**
+   * Sets one multiplier on every lot and recalculates each selling price from
+   * its stored market price. Returns how many lots were updated.
+   */
+  async applyMultiplierToAll(multiplier: number): Promise<number> {
+    // Mirrors calculateSuggestedPricePhp: raw = round(usd x multiplier, 2),
+    // then rounded to the nearest 10 PHP.
+    const rows = await this.db.query<{ id: number }>(
+      `
+        UPDATE inventory_lots
+        SET
+          multiplier = $1,
+          suggested_price_php = CASE
+            WHEN market_price_usd IS NULL THEN NULL
+            ELSE (round(round((market_price_usd * $1)::numeric, 2) / 10) * 10)::double precision
+          END,
+          updated_at = ${NOW_UTC_TEXT}
+        RETURNING id
+      `,
+      [multiplier],
+    );
+    return rows.length;
   }
 
   async delete(id: number): Promise<void> {

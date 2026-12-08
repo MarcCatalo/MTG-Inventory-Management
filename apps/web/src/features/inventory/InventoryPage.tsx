@@ -1,6 +1,7 @@
 import type { InventoryLot } from "@mtg-inventory/shared";
 import { Pencil, RefreshCw, Search, Trash2 } from "lucide-react";
 import { FormEvent, useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   createSale,
   deleteInventoryLot,
@@ -27,7 +28,7 @@ const columns = [
 const previewSize = {
   width: 240,
   height: 336,
-  gap: 4,
+  gap: 10,
   margin: 16,
 };
 
@@ -479,14 +480,20 @@ export function InventoryPage({ refreshKey }: InventoryPageProps) {
           title="Delete Selected Lots?"
         />
       ) : null}
-      {cardPreview ? (
-        <div
-          className="floating-card-preview"
-          style={{ left: cardPreview.left, top: cardPreview.top }}
-        >
-          <img alt={cardPreview.alt} src={cardPreview.src} />
-        </div>
-      ) : null}
+      {/* Portaled to <body>: the page's entrance animation leaves a transform on
+          this container, which would make position:fixed relative to it rather
+          than the viewport and push the preview away from the card name. */}
+      {cardPreview
+        ? createPortal(
+            <div
+              className="floating-card-preview"
+              style={{ left: cardPreview.left, top: cardPreview.top }}
+            >
+              <img alt={cardPreview.alt} src={cardPreview.src} />
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }

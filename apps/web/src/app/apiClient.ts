@@ -95,6 +95,17 @@ export async function updateInventoryLot(
   return body.lot;
 }
 
+export async function applyMultiplierToAllLots(multiplier: number): Promise<number> {
+  const response = await apiFetch("/api/inventory/apply-multiplier", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ multiplier }),
+  });
+  assertOk(response);
+  const body = (await response.json()) as { updated: number };
+  return body.updated;
+}
+
 export async function deleteInventoryLot(id: number): Promise<void> {
   const response = await apiFetch(`/api/inventory/${id}`, { method: "DELETE" });
   assertOk(response);

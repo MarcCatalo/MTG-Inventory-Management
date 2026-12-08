@@ -1,7 +1,11 @@
 import type { Settings } from "@mtg-inventory/shared";
 import { Moon } from "lucide-react";
 import { FormEvent, useEffect, useState } from "react";
-import { fetchSettings, updateSettings } from "../../app/apiClient";
+import {
+  applyMultiplierToAllLots,
+  fetchSettings,
+  updateSettings,
+} from "../../app/apiClient";
 
 interface SettingsPageProps {
   isDarkMode: boolean;
@@ -15,6 +19,8 @@ export function SettingsPage({
   onSettingsSaved,
 }: SettingsPageProps) {
   const [defaultMultiplier, setDefaultMultiplier] = useState("50");
+  const [savedMultiplier, setSavedMultiplier] = useState("50");
+  const [applyToAllLots, setApplyToAllLots] = useState(true);
   const [priceRefreshHours, setPriceRefreshHours] = useState("24");
   const [defaultCondition, setDefaultCondition] = useState("NM");
   const [defaultLanguage, setDefaultLanguage] = useState("en");
@@ -24,6 +30,7 @@ export function SettingsPage({
     fetchSettings()
       .then((settings) => {
         setDefaultMultiplier(settings.default_multiplier);
+        setSavedMultiplier(settings.default_multiplier);
         setPriceRefreshHours(settings.price_refresh_hours);
         setDefaultCondition(settings.default_condition);
         setDefaultLanguage(settings.default_language);
@@ -33,6 +40,12 @@ export function SettingsPage({
 
   async function handleSave(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    const multiplier = Number(defaultMultiplier);
+    if (!Number.isFinite(multiplier) || multiplier < 0) {
+      setStatus("Multiplier must be a number of 0 or more.");
+      return;
+    }
+    const multiplierChanged = multiplier !== Number(savedMultiplier);
     const settings = await updateSettings({
       default_multiplier: defaultMultiplier,
       price_refresh_hours: priceRefreshHours,
@@ -40,8 +53,20 @@ export function SettingsPage({
       default_language: defaultLanguage,
       theme: isDarkMode ? "dark" : "light",
     });
+    setSavedMultiplier(settings.default_multiplier);
+    if (multiplierChanged && applyToAllLots) {
+      try {
+        const updated = await applyMultiplierToAllLots(multiplier);
+        setStatus(
+          `Settings saved. Multiplier ${multiplier} applied to ${updated} lot${updated === 1 ? "" : "s"}.`,
+        );
+      } catch {
+        setStatus("Settings saved, but the multiplier could not be applied to existing lots.");
+      }
+    } else {
+      setStatus("Settings saved.");
+    }
     onSettingsSaved(settings);
-    setStatus("Settings saved.");
   }
 
   return (
@@ -56,6 +81,20 @@ export function SettingsPage({
             value={defaultMultiplier}
           />
         </label>
+        <label className="setting-switch">
+          Apply a changed multiplier to all existing lots
+          <input
+            aria-label="Apply a changed multiplier to all existing lots"
+            checked={applyToAllLots}
+            onChange={(event) => setApplyToAllLots(event.target.checked)}
+            role="switch"
+            type="checkbox"
+          />
+        </label>
+        <p className="muted">
+          When on, saving a new multiplier replaces every lot&apos;s multiplier
+          (including ones you set per row) and recalculates selling prices and P&amp;L.
+        </p>
         <label>
           Price refresh interval
           <select

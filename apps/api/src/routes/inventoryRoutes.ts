@@ -1,5 +1,6 @@
 import { createInventoryLotSchema } from "@mtg-inventory/shared";
 import { Router } from "express";
+import { z } from "zod";
 import { asyncHandler } from "../http/asyncHandler";
 import type { InventoryService } from "../services/inventoryService";
 
@@ -24,6 +25,18 @@ export function inventoryRoutes(inventoryService: InventoryService): Router {
       const lot = await inventoryService.createLot(input);
       response.status(201).json({
         lot: await inventoryService.refreshLotPrice(lot.id),
+      });
+    }),
+  );
+
+  router.post(
+    "/inventory/apply-multiplier",
+    asyncHandler(async (request, response) => {
+      const { multiplier } = z
+        .object({ multiplier: z.number().min(0) })
+        .parse(request.body);
+      response.json({
+        updated: await inventoryService.applyMultiplierToAll(multiplier),
       });
     }),
   );
