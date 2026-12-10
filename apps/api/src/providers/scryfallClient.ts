@@ -2,8 +2,13 @@
 import type { ScryfallBulkCard } from "../catalog/scryfallBulk";
 
 const SCRYFALL_BASE_URL = "https://api.scryfall.com";
-const USER_AGENT =
-  "MTGInventoryManager/0.1 (local browser app; contact: local-user)";
+const USER_AGENT = "MTGInventoryManager/0.2 (private inventory tool)";
+
+/** Headers Scryfall requires on every request, including the bulk file download. */
+export const SCRYFALL_HEADERS = {
+  Accept: "application/json",
+  "User-Agent": USER_AGENT,
+} as const;
 
 export interface ScryfallCardSummary {
   id: string;
@@ -103,10 +108,7 @@ export class ScryfallClient {
 
   private async request<T>(path: string): Promise<T> {
     const response = await fetch(`${SCRYFALL_BASE_URL}${path}`, {
-      headers: {
-        Accept: "application/json",
-        "User-Agent": USER_AGENT,
-      },
+      headers: SCRYFALL_HEADERS,
     });
 
     if (!response.ok) {

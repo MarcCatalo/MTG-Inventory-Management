@@ -1,3 +1,4 @@
+import { Readable } from "node:stream";
 import { createReadStream, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
@@ -70,5 +71,29 @@ describe("importCatalog", () => {
     const second = await run();
     expect(second).toMatchObject({ seen: 8, kept: 3, upserted: 3, backfilled: 0 });
     expect((await count())[0]?.n).toBe("4");
+  });
+
+  it.each([
+    ["a truncated download", () => {
+      const source = new Readable({ read() {} });
+      source.push('[{"id":"a"},');
+      setImmediate(() => source.destroy(new Error("connection dropped")));
+      return source;
+    }],
+    ["malformed JSON", () => Readable.from(['[{"id": ]'])],
+  ])("rejects on %s without bumping the catalog version", async (_name, makeSource) => {
+    const db = await createTestDatabase();
+    const run = importCatalog({
+      source: makeSource(),
+      repository: new CatalogRepository(db),
+      db,
+      fetchCard: async () => {
+        throw new Error("unexpected");
+      },
+      delayMs: 0,
+      log: () => {},
+    });
+    await expect(run).rejects.toThrow();
+    expect(await getCatalogVersion(db)).toBe(1);
   });
 });

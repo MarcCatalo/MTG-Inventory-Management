@@ -1,3 +1,4 @@
+import { pipeline } from "node:stream";
 import streamJson from "stream-json";
 import streamArray from "stream-json/streamers/StreamArray.js";
 import type { Db } from "../db/connection";
@@ -56,7 +57,13 @@ export async function importCatalog(deps: ImportCatalogDeps): Promise<ImportCata
     log(`seen ${seen}, kept ${kept}, upserted ${upserted}`);
   };
 
-  const cards = source.pipe(streamJson.parser()).pipe(streamArray.streamArray());
+  // pipeline forwards an error from any stage (download, parser, array) to the iterator.
+  const cards = pipeline(
+    source as NodeJS.ReadableStream,
+    streamJson.parser(),
+    streamArray.streamArray(),
+    () => {},
+  );
   for await (const { value } of cards as AsyncIterable<{ value: ScryfallBulkCard }>) {
     seen += 1;
     if (!isCatalogPrinting(value)) continue;

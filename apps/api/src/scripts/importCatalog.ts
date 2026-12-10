@@ -2,7 +2,7 @@ import { Readable } from "node:stream";
 import { CatalogRepository } from "../catalog/catalogRepository";
 import { importCatalog } from "../catalog/importCatalog";
 import { createDatabase } from "../db/connection";
-import { ScryfallClient } from "../providers/scryfallClient";
+import { SCRYFALL_HEADERS, ScryfallClient } from "../providers/scryfallClient";
 
 async function main(): Promise<void> {
   const db = createDatabase();
@@ -10,7 +10,7 @@ async function main(): Promise<void> {
     const client = new ScryfallClient();
     const uri = await client.getBulkDownloadUri("default_cards");
     console.log(`Downloading ${uri}`);
-    const response = await fetch(uri);
+    const response = await fetch(uri, { headers: SCRYFALL_HEADERS });
     if (!response.ok || !response.body) {
       throw new Error(`Bulk download failed with ${response.status}`);
     }
