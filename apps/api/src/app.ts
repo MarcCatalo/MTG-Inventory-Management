@@ -52,11 +52,12 @@ export function createApp(db: Db, auth: AppAuth, dependencies: AppDependencies =
     dependencies.idLookup ?? scryfallClient,
     settingsService,
   );
+  const catalogRepository = new CatalogRepository(db);
   const inventoryService = new InventoryService(
     inventoryRepository,
     pricingService,
     priceHistoryRepository,
-    new CatalogRepository(db),
+    catalogRepository,
   );
   const salesService = new SalesService(inventoryRepository, salesRepository);
 
@@ -68,7 +69,7 @@ export function createApp(db: Db, auth: AppAuth, dependencies: AppDependencies =
   app.use(express.json());
   // Public: health check and the customer storefront catalog.
   app.use("/api", healthRoutes());
-  app.use("/api", catalogRoutes(inventoryService));
+  app.use("/api", catalogRoutes(catalogRepository, db));
   // Every write below (admin edits, sales, cron jobs) bumps the catalog version.
   app.use("/api", bumpVersionOnWrite(db));
   // Scheduled jobs authenticate with CRON_SECRET instead of a user sign-in.

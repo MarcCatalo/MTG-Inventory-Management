@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../app";
 import type { TokenVerifier } from "../http/auth";
 import { parseAdminEmails } from "../http/auth";
+import { CatalogRepository } from "../catalog/catalogRepository";
 import { InventoryRepository } from "../repositories/inventoryRepository";
 import { createTestDatabase } from "./testDatabase";
+import { card } from "./catalogTestHelpers";
 import { FakeIdLookup, FakeTcgcsv } from "./fakeTcgcsv";
 
 const tokens: Record<string, string> = {
@@ -17,7 +19,7 @@ const fakeVerifier: TokenVerifier = async (token) =>
 
 async function setup() {
   const db = await createTestDatabase();
-  await new InventoryRepository(db).create({
+  const lot = await new InventoryRepository(db).create({
     scryfallId: "scryfall-test",
     oracleId: null,
     tcgplayerId: null,
@@ -37,6 +39,8 @@ async function setup() {
     multiplier: 50,
     notes: "private note",
   });
+  await new CatalogRepository(db).upsertMany([card("scryfall-test", "Counterspell")]);
+  await db.query("UPDATE inventory_lots SET suggested_price_php = 100 WHERE id = $1", [lot.id]);
 
   return createApp(
     db,
@@ -97,12 +101,12 @@ describe("public catalog", () => {
     const response = await request(app).get("/api/catalog");
 
     expect(response.status).toBe(200);
-    const [lot] = response.body.lots;
-    expect(lot).toMatchObject({ cardName: "Counterspell", qty: 2, pricePhp: 100 });
-    expect(lot).not.toHaveProperty("buyPricePhpPerCopy");
-    expect(lot).not.toHaveProperty("multiplier");
-    expect(lot).not.toHaveProperty("notes");
-    expect(lot).not.toHaveProperty("marketPriceUsd");
+    expect(response.body.items).toHaveLength(1);
+    expect(response.body.items[0]).toMatchObject({ name: "Counterspell" });
+    const serialized = JSON.stringify(response.body);
+    for (const hidden of ["buyPricePhpPerCopy", "multiplier", "notes", "marketPriceUsd"]) {
+      expect(serialized).not.toContain(hidden);
+    }
   });
 
   it("keeps health public", async () => {

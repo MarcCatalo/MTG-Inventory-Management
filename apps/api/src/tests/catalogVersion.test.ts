@@ -168,5 +168,20 @@ describe("catalog version bump on writes", () => {
     expect(await getCatalogVersion(db)).toBe(before);
   });
 
-  it.todo("GET /api/catalog/meta returns the new version after a sale (enable in Task 8)");
+  it("GET /api/catalog/meta returns the new version after a sale", async () => {
+    const { app, auth, lotId } = await setup();
+    const before = await request(app).get("/api/catalog/meta");
+
+    const sale = await request(app)
+      .post("/api/sales")
+      .set(auth)
+      .send({
+        sellDate: "2026-06-01",
+        items: [{ inventoryLotId: lotId, qtySold: 1, actualSellPricePhpPerCopy: 10 }],
+      });
+    const after = await request(app).get("/api/catalog/meta");
+
+    expect(sale.status).toBe(201);
+    expect(after.body.version).toBe(before.body.version + 1);
+  });
 });
