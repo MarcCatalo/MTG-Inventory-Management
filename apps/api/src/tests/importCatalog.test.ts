@@ -1,8 +1,9 @@
 import { Readable } from "node:stream";
-import { createReadStream, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { importCatalog } from "../catalog/importCatalog";
+import { importCatalog, readJsonLines } from "../catalog/importCatalog";
 import { CatalogRepository } from "../catalog/catalogRepository";
 import { getCatalogVersion } from "../catalog/catalogVersion";
 import type { ScryfallBulkCard } from "../catalog/scryfallBulk";
@@ -12,6 +13,9 @@ import { createTestDatabase } from "./testDatabase";
 const fixturePath = fileURLToPath(
   new URL("./fixtures/scryfall-bulk-sample.json", import.meta.url),
 );
+const fixtureCards = JSON.parse(readFileSync(fixturePath, "utf8")) as ScryfallBulkCard[];
+/** The fixture as Scryfall serves bulk data now: one card object per line. */
+const fixtureJsonl = fixtureCards.map((card) => JSON.stringify(card)).join("\n") + "\n";
 
 function lotInput(scryfallId: string) {
   return {
@@ -42,8 +46,7 @@ describe("importCatalog", () => {
     const repository = new CatalogRepository(db);
     await new InventoryRepository(db).create(lotInput("lot-not-in-bulk"));
 
-    const fixture = JSON.parse(readFileSync(fixturePath, "utf8")) as ScryfallBulkCard[];
-    const template = fixture[0] as ScryfallBulkCard;
+    const template = fixtureCards[0] as ScryfallBulkCard;
     const fetched: string[] = [];
     const fetchCard = async (id: string) => {
       fetched.push(id);
@@ -51,7 +54,8 @@ describe("importCatalog", () => {
     };
     const run = () =>
       importCatalog({
-        source: createReadStream(fixturePath),
+        source: Readable.from([gzipSync(fixtureJsonl)]),
+        gzip: true,
         repository,
         db,
         fetchCard,
@@ -73,14 +77,37 @@ describe("importCatalog", () => {
     expect((await count())[0]?.n).toBe("4");
   });
 
+  it("reads plain (uncompressed) JSON lines too", async () => {
+    const db = await createTestDatabase();
+    const result = await importCatalog({
+      source: Readable.from([fixtureJsonl]),
+      repository: new CatalogRepository(db),
+      db,
+      fetchCard: async () => {
+        throw new Error("no backfill expected");
+      },
+      delayMs: 0,
+      log: () => {},
+    });
+    expect(result).toMatchObject({ seen: 8, kept: 3, upserted: 3, backfilled: 0 });
+  });
+
+  it("splits lines across chunk boundaries and skips blank lines", async () => {
+    const chunks = ['{"id":"a"}\n{"i', 'd":"b"}\n\n', '{"id":"c"}'];
+    const ids: string[] = [];
+    for await (const card of readJsonLines(Readable.from(chunks))) ids.push(card.id);
+    expect(ids).toEqual(["a", "b", "c"]);
+  });
+
   it.each([
     ["a truncated download", () => {
       const source = new Readable({ read() {} });
-      source.push('[{"id":"a"},');
+      source.push('{"id":"a"}\n{"id":');
       setImmediate(() => source.destroy(new Error("connection dropped")));
       return source;
     }],
-    ["malformed JSON", () => Readable.from(['[{"id": ]'])],
+    ["a malformed line", () => Readable.from(['{"id":"a"}\n{"id": ]\n'])],
+    ["a truncated last line", () => Readable.from(['{"id":"a"}\n{"id":"b"'])],
   ])("rejects on %s without bumping the catalog version", async (_name, makeSource) => {
     const db = await createTestDatabase();
     const run = importCatalog({

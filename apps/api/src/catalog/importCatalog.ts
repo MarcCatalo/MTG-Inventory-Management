@@ -1,6 +1,5 @@
 import { pipeline } from "node:stream";
-import streamJson from "stream-json";
-import streamArray from "stream-json/streamers/StreamArray.js";
+import { createGunzip } from "node:zlib";
 import type { Db } from "../db/connection";
 import type { CatalogRepository } from "./catalogRepository";
 import { bumpCatalogVersion } from "./catalogVersion";
@@ -16,7 +15,10 @@ const DEFAULT_BATCH_SIZE = 1000;
 const DEFAULT_BACKFILL_DELAY_MS = 110;
 
 export interface ImportCatalogDeps {
+  /** Scryfall bulk data as JSON lines: one card object per line. */
   source: NodeJS.ReadableStream;
+  /** The source is gzip-compressed (Scryfall serves `.jsonl.gz`). */
+  gzip?: boolean;
   repository: CatalogRepository;
   db: Db;
   fetchCard: (id: string) => Promise<ScryfallBulkCard>;
@@ -36,6 +38,38 @@ export interface ImportCatalogResult {
 
 const sleep = (ms: number) =>
   ms > 0 ? new Promise<void>((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
+
+/**
+ * Yields one parsed card per non-empty line. Iterating the stream with for-await
+ * rejects on any upstream error (dropped download, bad gzip), and a malformed or
+ * truncated line throws, so a broken file never reaches the version bump.
+ */
+export async function* readJsonLines(
+  stream: AsyncIterable<Buffer | string>,
+): AsyncGenerator<ScryfallBulkCard> {
+  let buffered = "";
+  let lineNumber = 0;
+  const parse = (line: string) => {
+    lineNumber += 1;
+    try {
+      return JSON.parse(line) as ScryfallBulkCard;
+    } catch {
+      throw new Error(`Malformed JSON on line ${lineNumber}`);
+    }
+  };
+  for await (const chunk of stream) {
+    buffered += typeof chunk === "string" ? chunk : chunk.toString("utf8");
+    let newline = buffered.indexOf("\n");
+    while (newline !== -1) {
+      const line = buffered.slice(0, newline).trim();
+      buffered = buffered.slice(newline + 1);
+      if (line) yield parse(line);
+      newline = buffered.indexOf("\n");
+    }
+  }
+  const last = buffered.trim();
+  if (last) yield parse(last);
+}
 
 export async function importCatalog(deps: ImportCatalogDeps): Promise<ImportCatalogResult> {
   const { source, repository, db, fetchCard } = deps;
@@ -57,18 +91,13 @@ export async function importCatalog(deps: ImportCatalogDeps): Promise<ImportCata
     log(`seen ${seen}, kept ${kept}, upserted ${upserted}`);
   };
 
-  // pipeline forwards an error from any stage (download, parser, array) to the iterator.
-  const cards = pipeline(
-    source as NodeJS.ReadableStream,
-    streamJson.parser(),
-    streamArray.streamArray(),
-    () => {},
-  );
-  for await (const { value } of cards as AsyncIterable<{ value: ScryfallBulkCard }>) {
+  // pipeline forwards a download or gunzip error to the stream we iterate.
+  const text = deps.gzip ? pipeline(source, createGunzip(), () => {}) : source;
+  for await (const card of readJsonLines(text as AsyncIterable<Buffer | string>)) {
     seen += 1;
-    if (!isCatalogPrinting(value)) continue;
+    if (!isCatalogPrinting(card)) continue;
     kept += 1;
-    batch.set(value.id, toCatalogRow(value));
+    batch.set(card.id, toCatalogRow(card));
     if (batch.size >= batchSize) await flush();
   }
   await flush();

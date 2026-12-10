@@ -95,15 +95,16 @@ export class ScryfallClient {
     return this.request<ScryfallBulkCard>(`/cards/${scryfallId}`);
   }
 
+  /** Scryfall serves bulk data as gzipped JSON lines (`jsonl_download_uri`). */
   async getBulkDownloadUri(type: "default_cards"): Promise<string> {
     const response = await this.request<{
-      data: Array<{ type: string; download_uri: string }>;
+      data: Array<{ type: string; jsonl_download_uri?: string }>;
     }>("/bulk-data");
-    const entry = response.data.find((item) => item.type === type);
-    if (!entry) {
-      throw new Error(`Scryfall bulk data "${type}" not found`);
+    const uri = response.data.find((item) => item.type === type)?.jsonl_download_uri;
+    if (!uri) {
+      throw new Error(`Scryfall bulk data "${type}" has no JSON-lines download`);
     }
-    return entry.download_uri;
+    return uri;
   }
 
   private async request<T>(path: string): Promise<T> {

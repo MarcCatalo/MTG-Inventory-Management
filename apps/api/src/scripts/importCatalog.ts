@@ -17,6 +17,7 @@ async function main(): Promise<void> {
 
     const result = await importCatalog({
       source: Readable.fromWeb(response.body as Parameters<typeof Readable.fromWeb>[0]),
+      gzip: uri.endsWith(".gz"),
       repository: new CatalogRepository(db),
       db,
       fetchCard: (id) => client.getBulkCard(id),
