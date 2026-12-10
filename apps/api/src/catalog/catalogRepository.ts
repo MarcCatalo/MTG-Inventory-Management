@@ -1,6 +1,13 @@
 import type { Db } from "../db/connection";
 import { NOW_UTC_TEXT } from "../repositories/inventoryRepository";
-import type { CatalogCardSummary, CatalogQuery, InventoryLot } from "@mtg-inventory/shared";
+import type {
+  CatalogCardDetail,
+  CatalogCardSummary,
+  CatalogLotOption,
+  CatalogMeta,
+  CatalogQuery,
+  InventoryLot,
+} from "@mtg-inventory/shared";
 import { normalizeName, type CatalogRow } from "./scryfallBulk";
 
 const COLUMNS = [
@@ -121,7 +128,7 @@ const SUMMARY_COLUMNS = `
 /** pg returns bigint/numeric aggregates as strings; PGlite may return numbers. */
 type Numeric = number | string;
 
-interface SearchRow {
+interface SummaryRow {
   scryfall_id: string;
   name: string;
   set_code: string;
@@ -138,15 +145,40 @@ interface SearchRow {
   languages: string[] | null;
   top_lot_id: Numeric | null;
   top_lot_qty: Numeric | null;
+}
+
+interface SearchRow extends SummaryRow {
   total: Numeric;
 }
+
+interface DetailRow extends SummaryRow {
+  oracle_id: string | null;
+  type_line: string | null;
+  mana_value: Numeric | null;
+  color_identity: string[];
+  legal_formats: string[];
+  image_large: string | null;
+  released_at: string | null;
+}
+
+interface LotRow {
+  id: Numeric;
+  condition: string;
+  foil_type: string;
+  language: string;
+  qty: Numeric;
+  price: Numeric;
+}
+
+/** Card formats offered by the storefront filter; fixed, not derived from catalog data. */
+const CATALOG_FORMATS = ["commander", "modern", "standard", "pioneer", "legacy", "vintage", "pauper"];
 
 /** Escapes LIKE wildcards so user text matches literally (paired with ESCAPE '\'). */
 function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
-function toSummary(row: SearchRow): CatalogCardSummary {
+function toSummary(row: SummaryRow): CatalogCardSummary {
   const stockQty = Number(row.qty ?? 0);
   const inStock = stockQty > 0;
   const optionCount = inStock ? Number(row.options ?? 0) : 0;
@@ -187,6 +219,30 @@ function toSummary(row: SearchRow): CatalogCardSummary {
   };
 }
 
+/** The `lots` (in-stock lots passing `lotWhere`) and `stock` (per-card aggregates) CTEs. */
+function stockCtes(lotWhere: string[]): string {
+  return `WITH lots AS (
+      SELECT id, scryfall_id, condition, foil_type, language, qty, ${LOT_PRICE} AS price, created_at
+      FROM inventory_lots
+      WHERE ${lotWhere.join(" AND ")}
+    ), stock AS (
+      SELECT scryfall_id,
+             SUM(qty) AS qty,
+             MIN(price) AS from_price,
+             COUNT(DISTINCT (condition, foil_type, language)) AS options,
+             ARRAY_AGG(DISTINCT condition ORDER BY condition) AS conditions,
+             ARRAY_AGG(DISTINCT foil_type ORDER BY foil_type) AS finishes,
+             ARRAY_AGG(DISTINCT language ORDER BY language) AS languages,
+             (ARRAY_AGG(id ORDER BY price, qty DESC, id))[1] AS top_lot_id,
+             (ARRAY_AGG(qty ORDER BY price, qty DESC, id))[1] AS top_lot_qty,
+             MAX(created_at) AS newest
+      FROM lots
+      GROUP BY scryfall_id
+    )`;
+}
+
+const IN_STOCK_LOTS = ["qty > 0", "NOT is_sold_out"];
+
 /** Builds the shared WITH/FROM/WHERE part of the search; user values only ever go in `params`. */
 function buildSearchFrom(query: CatalogQuery): { sql: (select: string) => string; params: unknown[] } {
   const params: unknown[] = [];
@@ -195,7 +251,7 @@ function buildSearchFrom(query: CatalogQuery): { sql: (select: string) => string
     return `$${params.length}${cast}`;
   };
 
-  const lotWhere = ["qty > 0", "NOT is_sold_out"];
+  const lotWhere = [...IN_STOCK_LOTS];
   if (query.condition) lotWhere.push(`condition = ANY(${param(query.condition, "::text[]")})`);
   if (query.finish && query.inStock) lotWhere.push(`foil_type = ANY(${param(query.finish, "::text[]")})`);
   if (query.minPrice !== undefined) lotWhere.push(`${LOT_PRICE} >= ${param(query.minPrice, "::float8")}`);
@@ -222,24 +278,7 @@ function buildSearchFrom(query: CatalogQuery): { sql: (select: string) => string
   if (query.finish && !query.inStock) where.push(`c.finishes && ${param(query.finish, "::text[]")}`);
 
   const sql = (select: string) => `
-    WITH lots AS (
-      SELECT id, scryfall_id, condition, foil_type, language, qty, ${LOT_PRICE} AS price, created_at
-      FROM inventory_lots
-      WHERE ${lotWhere.join(" AND ")}
-    ), stock AS (
-      SELECT scryfall_id,
-             SUM(qty) AS qty,
-             MIN(price) AS from_price,
-             COUNT(DISTINCT (condition, foil_type, language)) AS options,
-             ARRAY_AGG(DISTINCT condition ORDER BY condition) AS conditions,
-             ARRAY_AGG(DISTINCT foil_type ORDER BY foil_type) AS finishes,
-             ARRAY_AGG(DISTINCT language ORDER BY language) AS languages,
-             (ARRAY_AGG(id ORDER BY price, qty DESC, id))[1] AS top_lot_id,
-             (ARRAY_AGG(qty ORDER BY price, qty DESC, id))[1] AS top_lot_qty,
-             MAX(created_at) AS newest
-      FROM lots
-      GROUP BY scryfall_id
-    )
+    ${stockCtes(lotWhere)}
     SELECT ${select}
     FROM catalog_cards c
     ${join} stock s ON s.scryfall_id = c.scryfall_id
@@ -268,6 +307,87 @@ export class CatalogRepository {
     // Past the last page the window count has no row to ride on, so count separately.
     const counted = await this.db.query<{ total: Numeric }>(sql("COUNT(*) AS total"), params);
     return { items: [], total: Number(counted[0]?.total ?? 0) };
+  }
+
+  /** One card with every in-stock lot as an option (no lot filters), or null when the id is unknown. */
+  async getDetail(scryfallId: string): Promise<Omit<CatalogCardDetail, "version"> | null> {
+    const rows = await this.db.query<DetailRow>(
+      `${stockCtes([...IN_STOCK_LOTS, "scryfall_id = $1"])}
+       SELECT ${SUMMARY_COLUMNS}, c.oracle_id, c.type_line, c.mana_value, c.color_identity, c.legal_formats, c.image_large,
+              to_char(c.released_at, 'YYYY-MM-DD') AS released_at
+       FROM catalog_cards c
+       LEFT JOIN stock s ON s.scryfall_id = c.scryfall_id
+       WHERE c.scryfall_id = $1`,
+      [scryfallId],
+    );
+    const row = rows[0];
+    if (!row) return null;
+
+    const lots = await this.db.query<LotRow>(
+      `SELECT id, condition, foil_type, language, qty, ${LOT_PRICE} AS price
+       FROM inventory_lots
+       WHERE scryfall_id = $1 AND qty > 0 AND NOT is_sold_out
+       ORDER BY price, id`,
+      [scryfallId],
+    );
+    const options: CatalogLotOption[] = lots.map((lot) => ({
+      inventoryLotId: Number(lot.id),
+      condition: lot.condition,
+      finish: lot.foil_type,
+      language: lot.language,
+      qty: Number(lot.qty),
+      pricePhp: Number(lot.price),
+    }));
+
+    const otherPrintings = row.oracle_id
+      ? (
+          await this.db.query<SummaryRow>(
+            `${stockCtes(IN_STOCK_LOTS)}
+             SELECT ${SUMMARY_COLUMNS}
+             FROM catalog_cards c
+             JOIN stock s ON s.scryfall_id = c.scryfall_id
+             WHERE c.oracle_id = $1 AND c.scryfall_id <> $2
+             ORDER BY ${SORTS.newest}, c.name, c.scryfall_id`,
+            [row.oracle_id, scryfallId],
+          )
+        ).map(toSummary)
+      : [];
+
+    return {
+      card: {
+        ...toSummary(row),
+        typeLine: row.type_line,
+        manaValue: row.mana_value === null ? null : Number(row.mana_value),
+        colorIdentity: row.color_identity,
+        legalFormats: row.legal_formats,
+        imageLarge: row.image_large,
+        releasedAt: row.released_at,
+      },
+      options,
+      otherPrintings,
+    };
+  }
+
+  /** Filter-sidebar options: every set, type and rarity present in the catalog. */
+  async getMeta(): Promise<Omit<CatalogMeta, "version">> {
+    const [sets, types, rarities] = await Promise.all([
+      this.db.query<{ code: string; name: string; released_at: string | null }>(
+        `SELECT set_code AS code, MIN(set_name) AS name, to_char(MAX(released_at), 'YYYY-MM-DD') AS released_at
+         FROM catalog_cards
+         GROUP BY set_code
+         ORDER BY MAX(released_at) DESC NULLS LAST, set_code`,
+      ),
+      this.db.query<{ type: string }>(
+        "SELECT DISTINCT unnest(primary_types) AS type FROM catalog_cards ORDER BY type",
+      ),
+      this.db.query<{ rarity: string }>("SELECT DISTINCT rarity FROM catalog_cards ORDER BY rarity"),
+    ]);
+    return {
+      sets: sets.map((s) => ({ code: s.code, name: s.name, releasedAt: s.released_at })),
+      types: types.map((t) => t.type),
+      formats: [...CATALOG_FORMATS],
+      rarities: rarities.map((r) => r.rarity),
+    };
   }
 
   /** Upserts rows in one statement. The caller batches (Postgres caps params at 65535). */

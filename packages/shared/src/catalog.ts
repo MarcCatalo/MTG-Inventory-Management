@@ -105,3 +105,29 @@ export interface CatalogPage {
   totalPages: number;
   version: number;
 }
+
+export interface CatalogCardDetail {
+  card: CatalogCardSummary & {
+    typeLine: string | null;
+    manaValue: number | null;
+    colorIdentity: string[];
+    legalFormats: string[];
+    imageLarge: string | null;
+    /** "YYYY-MM-DD" */
+    releasedAt: string | null;
+  };
+  /** One entry per in-stock lot, cheapest first. */
+  options: CatalogLotOption[];
+  /** In-stock printings sharing this card's oracle id, excluding this one. */
+  otherPrintings: CatalogCardSummary[];
+  version: number;
+}
+
+export interface CatalogMeta {
+  version: number;
+  /** Newest release first. releasedAt is "YYYY-MM-DD". */
+  sets: { code: string; name: string; releasedAt: string | null }[];
+  types: string[];
+  formats: string[];
+  rarities: string[];
+}
