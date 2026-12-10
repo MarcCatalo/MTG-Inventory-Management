@@ -230,19 +230,28 @@ describe("CatalogRepository.search", () => {
     expect(jaOnly?.soleOption).toMatchObject({ inventoryLotId: ja.id, language: "ja", qty: 3 });
   });
 
-  it("picks the largest lot for a sole option spread over several lots", async () => {
+  it("picks the cheapest lot, with its own qty, for a sole option spread over several lots", async () => {
     const { db, repo } = await seed();
-    await addLot(db, "g", { price: 1000, qty: 1 });
-    const big = await addLot(db, "g", { price: 1100, qty: 4 });
+    const cheap = await addLot(db, "g", { price: 1000, qty: 1 });
+    await addLot(db, "g", { price: 1100, qty: 4 });
     const goyf = (await repo.search(q({ q: "tarmogoyf" }))).items[0];
+    expect(goyf).toMatchObject({ optionCount: 1, stockQty: 5, fromPricePhp: 1000 });
     expect(goyf?.soleOption).toEqual({
-      inventoryLotId: big.id,
+      inventoryLotId: cheap.id,
       condition: "NM",
       finish: "nonfoil",
       language: "en",
-      qty: 5,
+      qty: 1,
       pricePhp: 1000,
     });
+  });
+
+  it("breaks sole-option price ties by most qty", async () => {
+    const { db, repo } = await seed();
+    await addLot(db, "g", { price: 1000, qty: 1 });
+    const larger = await addLot(db, "g", { price: 1000, qty: 3 });
+    const goyf = (await repo.search(q({ q: "tarmogoyf" }))).items[0];
+    expect(goyf?.soleOption).toMatchObject({ inventoryLotId: larger.id, qty: 3, pricePhp: 1000 });
   });
 
   it("sorts by price with out-of-stock cards last", async () => {

@@ -116,7 +116,7 @@ const LOT_PRICE = "COALESCE(suggested_price_php, buy_price_php_per_copy)";
 const SUMMARY_COLUMNS = `
   c.scryfall_id, c.name, c.set_code, c.set_name, c.collector_number, c.rarity,
   c.image_small, c.image_normal,
-  s.qty, s.from_price, s.options, s.conditions, s.finishes, s.languages, s.top_lot_id`;
+  s.qty, s.from_price, s.options, s.conditions, s.finishes, s.languages, s.top_lot_id, s.top_lot_qty`;
 
 /** pg returns bigint/numeric aggregates as strings; PGlite may return numbers. */
 type Numeric = number | string;
@@ -137,6 +137,7 @@ interface SearchRow {
   finishes: string[] | null;
   languages: string[] | null;
   top_lot_id: Numeric | null;
+  top_lot_qty: Numeric | null;
   total: Numeric;
 }
 
@@ -153,16 +154,17 @@ function toSummary(row: SearchRow): CatalogCardSummary {
   const finishes = inStock ? (row.finishes ?? []) : [];
   const languages = inStock ? (row.languages ?? []) : [];
   const fromPricePhp = inStock && row.from_price !== null ? Number(row.from_price) : null;
-  // A single option means every narrowed lot shares one condition/finish/language,
-  // so the group's qty and min price are the card's, and top_lot_id is its largest lot.
+  // A single option means every narrowed lot shares one condition/finish/language.
+  // top_lot_* is that group's cheapest lot (ties: most qty, then lowest id), so its
+  // price equals fromPricePhp and Add puts exactly the shown lot in the cart.
   const soleOption =
-    optionCount === 1 && fromPricePhp !== null && row.top_lot_id !== null
+    optionCount === 1 && fromPricePhp !== null && row.top_lot_id !== null && row.top_lot_qty !== null
       ? {
           inventoryLotId: Number(row.top_lot_id),
           condition: conditions[0] ?? "",
           finish: finishes[0] ?? "",
           language: languages[0] ?? "",
-          qty: stockQty,
+          qty: Number(row.top_lot_qty),
           pricePhp: fromPricePhp,
         }
       : null;
@@ -232,7 +234,8 @@ function buildSearchFrom(query: CatalogQuery): { sql: (select: string) => string
              ARRAY_AGG(DISTINCT condition ORDER BY condition) AS conditions,
              ARRAY_AGG(DISTINCT foil_type ORDER BY foil_type) AS finishes,
              ARRAY_AGG(DISTINCT language ORDER BY language) AS languages,
-             (ARRAY_AGG(id ORDER BY qty DESC, id))[1] AS top_lot_id,
+             (ARRAY_AGG(id ORDER BY price, qty DESC, id))[1] AS top_lot_id,
+             (ARRAY_AGG(qty ORDER BY price, qty DESC, id))[1] AS top_lot_qty,
              MAX(created_at) AS newest
       FROM lots
       GROUP BY scryfall_id
