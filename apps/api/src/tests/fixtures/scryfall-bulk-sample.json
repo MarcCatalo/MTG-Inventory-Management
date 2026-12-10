@@ -1,0 +1,335 @@
+[
+  {
+    "lang": "en",
+    "digital": false,
+    "games": [
+      "paper",
+      "mtgo"
+    ],
+    "layout": "normal",
+    "set": "tst",
+    "set_name": "Test Set",
+    "set_type": "expansion",
+    "rarity": "uncommon",
+    "colors": [
+      "W"
+    ],
+    "color_identity": [
+      "W"
+    ],
+    "finishes": [
+      "nonfoil",
+      "foil"
+    ],
+    "legalities": {
+      "standard": "not_legal",
+      "modern": "legal",
+      "legacy": "legal",
+      "vintage": "restricted",
+      "commander": "banned",
+      "pauper": "not_legal"
+    },
+    "released_at": "2021-06-18",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "oracle_id": "a0000000-0000-4000-8000-000000000001",
+    "name": "Test Human",
+    "collector_number": "181s",
+    "cmc": 2,
+    "type_line": "Creature — Human",
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/human.jpg",
+      "normal": "https://cards.scryfall.io/normal/human.jpg",
+      "large": "https://cards.scryfall.io/large/human.jpg"
+    }
+  },
+  {
+    "lang": "en",
+    "digital": false,
+    "games": [
+      "paper",
+      "mtgo"
+    ],
+    "layout": "transform",
+    "set": "tst",
+    "set_name": "Test Set",
+    "set_type": "expansion",
+    "rarity": "common",
+    "colors": [
+      "U"
+    ],
+    "color_identity": [
+      "U"
+    ],
+    "finishes": [
+      "nonfoil",
+      "foil"
+    ],
+    "legalities": {
+      "standard": "not_legal",
+      "modern": "legal",
+      "legacy": "legal",
+      "vintage": "restricted",
+      "commander": "banned",
+      "pauper": "not_legal"
+    },
+    "released_at": "2021-06-18",
+    "id": "00000000-0000-4000-8000-000000000002",
+    "oracle_id": "a0000000-0000-4000-8000-000000000002",
+    "name": "Delver Test // Insectile Test",
+    "collector_number": "51",
+    "cmc": 1,
+    "type_line": "Creature — Human Wizard // Creature — Human Insect",
+    "card_faces": [
+      {
+        "name": "Delver Test",
+        "type_line": "Creature — Human Wizard",
+        "colors": [
+          "U"
+        ],
+        "image_uris": {
+          "small": "https://cards.scryfall.io/small/delver-front.jpg",
+          "normal": "https://cards.scryfall.io/normal/delver-front.jpg",
+          "large": "https://cards.scryfall.io/large/delver-front.jpg"
+        }
+      },
+      {
+        "name": "Insectile Test",
+        "type_line": "Creature — Human Insect",
+        "colors": [
+          "U"
+        ],
+        "image_uris": {
+          "small": "https://cards.scryfall.io/small/delver-back.jpg",
+          "normal": "https://cards.scryfall.io/normal/delver-back.jpg",
+          "large": "https://cards.scryfall.io/large/delver-back.jpg"
+        }
+      }
+    ]
+  },
+  {
+    "lang": "en",
+    "digital": false,
+    "games": [
+      "paper",
+      "mtgo"
+    ],
+    "layout": "normal",
+    "set": "mma",
+    "set_name": "Modern Masters",
+    "set_type": "masters",
+    "rarity": "uncommon",
+    "colors": [],
+    "color_identity": [],
+    "finishes": [
+      "nonfoil"
+    ],
+    "legalities": {
+      "standard": "not_legal",
+      "modern": "legal",
+      "legacy": "legal",
+      "vintage": "restricted",
+      "commander": "banned",
+      "pauper": "not_legal"
+    },
+    "released_at": "2013-06-07",
+    "id": "00000000-0000-4000-8000-000000000003",
+    "oracle_id": "a0000000-0000-4000-8000-000000000003",
+    "name": "Æther Vial",
+    "collector_number": "★12",
+    "cmc": 1,
+    "type_line": "Artifact",
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/aether-vial.jpg",
+      "normal": "https://cards.scryfall.io/normal/aether-vial.jpg",
+      "large": "https://cards.scryfall.io/large/aether-vial.jpg"
+    }
+  },
+  {
+    "lang": "en",
+    "digital": false,
+    "games": [
+      "paper"
+    ],
+    "layout": "token",
+    "set": "ttst",
+    "set_name": "Test Set",
+    "set_type": "token",
+    "rarity": "common",
+    "colors": [],
+    "color_identity": [],
+    "finishes": [
+      "nonfoil",
+      "foil"
+    ],
+    "legalities": {
+      "standard": "not_legal",
+      "modern": "legal",
+      "legacy": "legal",
+      "vintage": "restricted",
+      "commander": "banned",
+      "pauper": "not_legal"
+    },
+    "released_at": "2021-06-18",
+    "id": "00000000-0000-4000-8000-000000000004",
+    "name": "Goblin Token",
+    "collector_number": "3",
+    "type_line": "Token Creature — Goblin",
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/goblin-token.jpg",
+      "normal": "https://cards.scryfall.io/normal/goblin-token.jpg",
+      "large": "https://cards.scryfall.io/large/goblin-token.jpg"
+    }
+  },
+  {
+    "lang": "en",
+    "digital": false,
+    "games": [
+      "paper"
+    ],
+    "layout": "art_series",
+    "set": "atst",
+    "set_name": "Test Set",
+    "set_type": "minigame",
+    "rarity": "common",
+    "colors": [],
+    "color_identity": [],
+    "finishes": [
+      "nonfoil",
+      "foil"
+    ],
+    "legalities": {
+      "standard": "not_legal",
+      "modern": "legal",
+      "legacy": "legal",
+      "vintage": "restricted",
+      "commander": "banned",
+      "pauper": "not_legal"
+    },
+    "released_at": "2021-06-18",
+    "id": "00000000-0000-4000-8000-000000000005",
+    "oracle_id": "a0000000-0000-4000-8000-000000000001",
+    "name": "Test Human // Test Human",
+    "collector_number": "1",
+    "type_line": "Card // Card",
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/art-series.jpg",
+      "normal": "https://cards.scryfall.io/normal/art-series.jpg",
+      "large": "https://cards.scryfall.io/large/art-series.jpg"
+    }
+  },
+  {
+    "lang": "en",
+    "digital": true,
+    "games": [
+      "arena",
+      "mtgo"
+    ],
+    "layout": "normal",
+    "set": "ytst",
+    "set_name": "Test Set",
+    "set_type": "expansion",
+    "rarity": "common",
+    "colors": [],
+    "color_identity": [],
+    "finishes": [
+      "nonfoil"
+    ],
+    "legalities": {
+      "standard": "not_legal",
+      "modern": "legal",
+      "legacy": "legal",
+      "vintage": "restricted",
+      "commander": "banned",
+      "pauper": "not_legal"
+    },
+    "released_at": "2021-06-18",
+    "id": "00000000-0000-4000-8000-000000000006",
+    "oracle_id": "a0000000-0000-4000-8000-000000000006",
+    "name": "Digital Only Elf",
+    "collector_number": "7",
+    "type_line": "Creature — Elf",
+    "cmc": 1,
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/digital-elf.jpg",
+      "normal": "https://cards.scryfall.io/normal/digital-elf.jpg",
+      "large": "https://cards.scryfall.io/large/digital-elf.jpg"
+    }
+  },
+  {
+    "lang": "ja",
+    "digital": false,
+    "games": [
+      "paper",
+      "mtgo"
+    ],
+    "layout": "normal",
+    "set": "tst",
+    "set_name": "Test Set",
+    "set_type": "expansion",
+    "rarity": "uncommon",
+    "colors": [],
+    "color_identity": [],
+    "finishes": [
+      "nonfoil",
+      "foil"
+    ],
+    "legalities": {
+      "standard": "not_legal",
+      "modern": "legal",
+      "legacy": "legal",
+      "vintage": "restricted",
+      "commander": "banned",
+      "pauper": "not_legal"
+    },
+    "released_at": "2021-06-18",
+    "id": "00000000-0000-4000-8000-000000000007",
+    "oracle_id": "a0000000-0000-4000-8000-000000000001",
+    "name": "Test Human",
+    "printed_name": "テスト・ヒューマン",
+    "collector_number": "181",
+    "type_line": "Creature — Human",
+    "cmc": 2,
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/human-ja.jpg",
+      "normal": "https://cards.scryfall.io/normal/human-ja.jpg",
+      "large": "https://cards.scryfall.io/large/human-ja.jpg"
+    }
+  },
+  {
+    "lang": "en",
+    "digital": false,
+    "games": [
+      "paper"
+    ],
+    "layout": "normal",
+    "set": "mtst",
+    "set_name": "Test Memorabilia Set",
+    "set_type": "memorabilia",
+    "rarity": "special",
+    "colors": [],
+    "color_identity": [],
+    "finishes": [
+      "nonfoil"
+    ],
+    "legalities": {
+      "standard": "not_legal",
+      "modern": "legal",
+      "legacy": "legal",
+      "vintage": "restricted",
+      "commander": "banned",
+      "pauper": "not_legal"
+    },
+    "released_at": "2021-06-18",
+    "id": "00000000-0000-4000-8000-000000000008",
+    "oracle_id": "a0000000-0000-4000-8000-000000000008",
+    "name": "Test Memorabilia",
+    "collector_number": "A",
+    "type_line": "Legendary Artifact Creature — Golem",
+    "cmc": 3,
+    "image_uris": {
+      "small": "https://cards.scryfall.io/small/memorabilia.jpg",
+      "normal": "https://cards.scryfall.io/normal/memorabilia.jpg",
+      "large": "https://cards.scryfall.io/large/memorabilia.jpg"
+    }
+  }
+]
