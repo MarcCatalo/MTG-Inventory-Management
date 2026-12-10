@@ -17,7 +17,7 @@ describe("catalog schema", () => {
       "SELECT scryfall_id FROM catalog_cards WHERE name_search ILIKE '%ol ri%'",
     );
     expect(rows).toHaveLength(1);
-    expect(rows[0].scryfall_id).toBe("sf-1");
+    expect(rows[0]?.scryfall_id).toBe("sf-1");
   });
 
   it("seeds catalog_version = 1", async () => {
