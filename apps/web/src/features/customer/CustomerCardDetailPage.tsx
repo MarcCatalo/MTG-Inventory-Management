@@ -1,7 +1,7 @@
 import { ArrowLeft, ShoppingCart } from "lucide-react";
 import type { CustomerCatalogItem } from "./catalog";
 import type { CartItem } from "./cart";
-import { formatCatalogPrice, formatPhp, toCartItem } from "./CustomerCatalogPage";
+import { formatCatalogPrice, formatPhp, legacyToCartItem } from "./legacyCatalog";
 
 type CustomerCardDetailPageProps = {
   cards: CustomerCatalogItem[];
@@ -91,7 +91,7 @@ export function CustomerCardDetailPage({
               </button>
             ))}
         </div>
-        <button className="button detail-action" disabled={card.stock <= 0} onClick={() => onAddToCart(toCartItem(card))} type="button">
+        <button className="button detail-action" disabled={card.stock <= 0} onClick={() => onAddToCart(legacyToCartItem(card))} type="button">
           <ShoppingCart size={16} />
           Add to cart
         </button>

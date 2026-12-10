@@ -1,6 +1,6 @@
 import { Trash2 } from "lucide-react";
 import { getCartTotal, type CartItem } from "./cart";
-import { formatPhp } from "./CustomerCatalogPage";
+import { formatPhp } from "./legacyCatalog";
 
 type CustomerCartPageProps = {
   cart: CartItem[];

@@ -1,14 +1,31 @@
+import type { CatalogCardSummary, CatalogLotOption } from "@mtg-inventory/shared";
+
 export type CartItem = {
   id: string;
   name: string;
   setLabel: string;
   printing: string;
   condition: string;
+  language: string;
   pricePhp: number;
   stock: number;
   imageUrl: string;
   quantity: number;
 };
+
+export function toCartItem(card: CatalogCardSummary, option: CatalogLotOption): Omit<CartItem, "quantity"> {
+  return {
+    id: `lot-${option.inventoryLotId}`,
+    name: card.name,
+    setLabel: `${card.setCode} #${card.collectorNumber}`,
+    printing: option.finish,
+    condition: option.condition,
+    language: option.language,
+    pricePhp: option.pricePhp,
+    stock: option.qty,
+    imageUrl: card.imageNormal ?? ""
+  };
+}
 
 export function addCartItem(
   cart: CartItem[],

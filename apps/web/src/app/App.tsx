@@ -42,7 +42,8 @@ function AppContent() {
   const [isAddCardOpen, setIsAddCardOpen] = useState(false);
   const [inventoryRefreshKey, setInventoryRefreshKey] = useState(0);
   const [defaultMultiplier, setDefaultMultiplier] = useState("50");
-  const [customerCards, setCustomerCards] = useState<CustomerCatalogItem[]>(sampleCatalog);
+  // Old detail page still reads the sample list until Task 11 moves it to the catalog API.
+  const [customerCards] = useState<CustomerCatalogItem[]>(sampleCatalog);
   const [selectedCustomerListingId, setSelectedCustomerListingId] = useState<string | null>(
     initialRoute.selectedCustomerListingId
   );
@@ -281,12 +282,7 @@ function AppContent() {
           <SalesLogPage />
         ) : null}
         {page === "Customer Catalog" && !selectedCustomerListingId ? (
-          <CustomerCatalogPage
-            cards={customerCards}
-            onCatalogLoaded={setCustomerCards}
-            onAddToCart={addCustomerCartItem}
-            onViewDetails={openCustomerDetails}
-          />
+          <CustomerCatalogPage onAddToCart={addCustomerCartItem} onViewDetails={openCustomerDetails} />
         ) : null}
         {page === "Customer Catalog" && selectedCustomerListingId ? (
           <CustomerCardDetailPage

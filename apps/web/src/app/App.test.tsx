@@ -1,8 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { CatalogCardSummary } from "@mtg-inventory/shared";
 import { App } from "./App";
 import type { AdminSession } from "./auth";
+import { queryClient } from "./queryClient";
 
 const auth = vi.hoisted(() => ({
   session: { status: "signedIn", email: "owner@example.com" } as AdminSession,
@@ -16,6 +18,44 @@ vi.mock("./auth", () => ({
   signOut: auth.signOut,
   getAccessToken: async () => null,
 }));
+
+const solRing: CatalogCardSummary = {
+  scryfallId: "sol-id",
+  name: "Sol Ring",
+  setCode: "cmm",
+  setName: "Commander Masters",
+  collectorNumber: "400",
+  rarity: "uncommon",
+  imageSmall: null,
+  imageNormal: null,
+  stockQty: 2,
+  fromPricePhp: 150,
+  optionCount: 1,
+  conditions: ["NM"],
+  finishes: ["nonfoil"],
+  languages: ["en"],
+  soleOption: { inventoryLotId: 11, condition: "NM", finish: "nonfoil", language: "en", qty: 2, pricePhp: 150 },
+};
+
+// Serve the public catalog API; everything else behaves as before (unreachable in jsdom).
+const realFetch = globalThis.fetch;
+beforeEach(() => {
+  queryClient.clear();
+  vi.stubGlobal("fetch", (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
+    if (url === "/api/catalog/meta") {
+      return Promise.resolve(new Response(JSON.stringify({ version: 1, sets: [], types: [], formats: [], rarities: [] })));
+    }
+    if (url.startsWith("/api/catalog?")) {
+      return Promise.resolve(
+        new Response(JSON.stringify({ items: [solRing], total: 1, page: 1, pageSize: 60, totalPages: 1, version: 1 }))
+      );
+    }
+    return realFetch(input, init);
+  });
+});
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("App shell", () => {
   beforeEach(() => {
@@ -54,11 +94,12 @@ describe("App shell", () => {
 
   it("confirms customer add to cart and returns to catalog browsing", async () => {
     const user = userEvent.setup();
-    window.history.pushState(null, "", "/customer/cards/bolt-2xm-nm-nonfoil");
+    window.history.pushState(null, "", "/customer");
 
     render(<App />);
 
-    await user.click(screen.getByRole("button", { name: "Add to cart" }));
+    const tile = await screen.findByRole("article", { name: "Sol Ring" });
+    await user.click(within(tile).getByRole("button", { name: "Add Sol Ring" }));
 
     expect(screen.getByRole("dialog", { name: "Successfully added to cart" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Continue browsing" }));
