@@ -1,0 +1,107 @@
+import { z } from "zod";
+import { CONDITIONS, FOIL_TYPES } from "./constants";
+
+export const CATALOG_COLORS = ["W", "U", "B", "R", "G"] as const;
+export const CATALOG_COLOR_MODES = ["includes", "atmost", "exactly"] as const;
+export const CATALOG_SORTS = [
+  "newest",
+  "name-asc",
+  "name-desc",
+  "price-asc",
+  "price-desc",
+  "mv-asc",
+  "mv-desc",
+  "release-desc",
+] as const;
+export const CATALOG_MAX_PAGE = 200;
+export const CATALOG_MAX_PAGE_SIZE = 60;
+
+/** Query strings send lists as "U,B" (or repeated keys → arrays); empty entries are dropped. */
+function toList(value: unknown): unknown {
+  if (value === undefined || value === null) return undefined;
+  const parts = (Array.isArray(value) ? value : [value])
+    .flatMap((v) => (typeof v === "string" ? v.split(",") : [v]))
+    .map((v) => (typeof v === "string" ? v.trim() : v))
+    .filter((v) => v !== "");
+  return parts.length > 0 ? parts : undefined;
+}
+
+function listOf<T extends z.ZodTypeAny>(item: T) {
+  return z.preprocess(toList, z.array(item).optional());
+}
+
+function toBoolean(value: unknown): unknown {
+  if (typeof value !== "string") return value;
+  const v = value.trim().toLowerCase();
+  if (v === "1" || v === "true") return true;
+  if (v === "0" || v === "false") return false;
+  if (v === "") return undefined;
+  return value;
+}
+
+const flag = z.preprocess(toBoolean, z.boolean().optional());
+
+export const catalogQuerySchema = z.object({
+  q: z.string().trim().max(100).optional(),
+  colors: listOf(z.enum(CATALOG_COLORS)),
+  colorMode: z.enum(CATALOG_COLOR_MODES).default("includes"),
+  colorless: flag,
+  multicolor: flag,
+  rarity: listOf(z.string()),
+  finish: listOf(z.enum(FOIL_TYPES)),
+  condition: listOf(z.enum(CONDITIONS)),
+  format: listOf(z.string()),
+  set: listOf(z.string()),
+  type: listOf(z.string()),
+  minPrice: z.coerce.number().min(0).optional(),
+  maxPrice: z.coerce.number().min(0).optional(),
+  inStock: z.preprocess(toBoolean, z.boolean().default(true)),
+  sort: z.enum(CATALOG_SORTS).default("newest"),
+  page: z.coerce
+    .number()
+    .int()
+    .default(1)
+    .transform((n) => Math.min(CATALOG_MAX_PAGE, Math.max(1, n))),
+  pageSize: z.coerce.number().int().min(1).max(CATALOG_MAX_PAGE_SIZE).default(CATALOG_MAX_PAGE_SIZE),
+});
+
+export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
+
+export interface CatalogLotOption {
+  inventoryLotId: number;
+  condition: string;
+  finish: string;
+  language: string;
+  qty: number;
+  pricePhp: number;
+}
+
+export interface CatalogCardSummary {
+  scryfallId: string;
+  name: string;
+  setCode: string;
+  setName: string;
+  collectorNumber: string;
+  rarity: string;
+  imageSmall: string | null;
+  imageNormal: string | null;
+  stockQty: number;
+  /** Null when stockQty is 0. */
+  fromPricePhp: number | null;
+  optionCount: number;
+  conditions: string[];
+  finishes: string[];
+  languages: string[];
+  /** Set only when optionCount is 1: the matching lot with the most qty. */
+  soleOption: CatalogLotOption | null;
+}
+
+export interface CatalogPage {
+  items: CatalogCardSummary[];
+  total: number;
+  page: number;
+  pageSize: number;
+  /** min(200, ceil(total / pageSize)) */
+  totalPages: number;
+  version: number;
+}
