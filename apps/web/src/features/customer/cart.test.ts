@@ -59,6 +59,15 @@ describe("cart helpers", () => {
   });
 });
 
+describe("language-aware cart lines", () => {
+  it("keeps the same card in different languages as separate lines", () => {
+    const base = { name: "Sol Ring", setLabel: "cmm #400", printing: "nonfoil", condition: "NM", pricePhp: 150, stock: 2, imageUrl: "" };
+    const cart = addCartItem(addCartItem([], { ...base, id: "lot-7", language: "ja" }), { ...base, id: "lot-8", language: "en" });
+
+    expect(cart.map((line) => [line.id, line.language])).toEqual([["lot-7", "ja"], ["lot-8", "en"]]);
+  });
+});
+
 describe("toCartItem", () => {
   const option: CatalogLotOption = {
     inventoryLotId: 42,

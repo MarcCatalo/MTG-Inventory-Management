@@ -1,5 +1,4 @@
 import type {
-  CatalogLot,
   CreateInventoryLotInput,
   CreateSaleInput,
   InventoryLot,
@@ -251,14 +250,6 @@ async function apiFetch(input: string, init: RequestInit = {}): Promise<Response
     await signOut();
   }
   return response;
-}
-
-/** Public storefront data: customer-safe fields only, no sign-in needed. */
-export async function fetchCatalogLots(): Promise<CatalogLot[]> {
-  const response = await fetch("/api/catalog");
-  assertOk(response);
-  const body = (await response.json()) as { lots: CatalogLot[] };
-  return body.lots;
 }
 
 function assertOk(response: Response): void {

@@ -1,6 +1,6 @@
 import { Trash2 } from "lucide-react";
-import { getCartTotal, type CartItem } from "./cart";
-import { formatPhp } from "./legacyCatalog";
+import { formatPhp, getCartTotal, languageBadge, type CartItem } from "./cart";
+
 
 type CustomerCartPageProps = {
   cart: CartItem[];
@@ -24,10 +24,13 @@ export function CustomerCartPage({
         <div className="cart-list">
           {cart.map((item) => (
             <article className="cart-row" key={item.id}>
-              <img src={item.imageUrl} alt={`${item.name} card art`} />
+              {item.imageUrl ? <img src={item.imageUrl} alt={`${item.name} card art`} /> : <span />}
               <div>
                 <h2>{item.name}</h2>
-                <p>{item.setLabel} - {item.condition} - {item.printing}</p>
+                <p>
+                  {item.setLabel} - {item.condition} - {item.printing}
+                  {languageBadge(item.language) ? <span className="lang-badge">{languageBadge(item.language)}</span> : null}
+                </p>
               </div>
               <strong>{formatPhp(item.pricePhp)}</strong>
               <label className="field compact-field">

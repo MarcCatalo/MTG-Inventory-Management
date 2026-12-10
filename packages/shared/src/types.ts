@@ -32,25 +32,3 @@ export interface ApiErrorResponse {
   details?: unknown;
 }
 
-/**
- * Customer-safe view of an inventory lot served by the public GET /api/catalog.
- * Deliberately omits cost, multiplier, market data, and notes.
- */
-export interface CatalogLot {
-  id: number;
-  scryfallId: string;
-  cardName: string;
-  setCode: string;
-  setName: string;
-  collectorNumber: string;
-  rarity: string;
-  colorIdentity: string[];
-  imageUris: Record<string, string> | null;
-  condition: InventoryLot["condition"];
-  foilType: InventoryLot["foilType"];
-  language: InventoryLot["language"];
-  qty: number;
-  isSoldOut: boolean;
-  pricePhp: number;
-  createdAt: string;
-}

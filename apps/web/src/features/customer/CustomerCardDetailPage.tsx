@@ -1,26 +1,24 @@
 import { ArrowLeft, ShoppingCart } from "lucide-react";
-import type { CustomerCatalogItem } from "./catalog";
 import type { CartItem } from "./cart";
-import { formatCatalogPrice, formatPhp, legacyToCartItem } from "./legacyCatalog";
+import { formatPhp, languageBadge, toCartItem } from "./cart";
+import { useCatalogCard } from "./useCatalog";
 
 type CustomerCardDetailPageProps = {
-  cards: CustomerCatalogItem[];
-  listingId: string | null;
+  scryfallId: string;
   onAddToCart: (item: Omit<CartItem, "quantity">) => void;
   onBackToCatalog: () => void;
-  onViewDetails: (listingId: string) => void;
+  onViewDetails: (scryfallId: string) => void;
 };
 
 export function CustomerCardDetailPage({
-  cards,
-  listingId,
+  scryfallId,
   onAddToCart,
   onBackToCatalog,
   onViewDetails
 }: CustomerCardDetailPageProps) {
-  const card = cards.find((item) => item.id === listingId);
+  const query = useCatalogCard(scryfallId);
 
-  if (!card) {
+  if (query.isError) {
     return (
       <section className="panel empty-state page-motion">
         <h2>Card not found</h2>
@@ -32,15 +30,20 @@ export function CustomerCardDetailPage({
     );
   }
 
-  const related = cards.filter((item) => item.name === card.name && item.stock > 0);
-  const availableOptions = card.availableOptions ?? [];
+  if (!query.data) {
+    return <section aria-busy="true" className="panel empty-state page-motion" />;
+  }
+
+  const { card, options, otherPrintings } = query.data;
+  const inStock = options.length > 0;
+  const image = card.imageLarge ?? card.imageNormal ?? card.imageSmall;
 
   return (
     <section className="detail-layout page-motion">
       <div className="detail-image-rail">
-        <img className="detail-image" src={card.imageUrl} alt={`${card.name} card art`} />
-        <div className={card.stock > 0 ? "stock-chip detail-stock in-stock" : "stock-chip detail-stock out-stock"}>
-          {card.stock > 0 ? `${card.stock} in stock` : "Out of stock"}
+        {image ? <img className="detail-image" src={image} alt={`${card.name} card art`} /> : null}
+        <div className={inStock ? "stock-chip detail-stock in-stock" : "stock-chip detail-stock out-stock"}>
+          {inStock ? `${card.stockQty} in stock` : "Out of stock"}
         </div>
       </div>
       <div className="detail-panel">
@@ -51,50 +54,57 @@ export function CustomerCardDetailPage({
         <p className="eyebrow">{card.setName} - {card.rarity}</p>
         <h1>{card.name}</h1>
         <div className="detail-price-line">
-          <strong>{formatCatalogPrice(card)}</strong>
-          <span>{card.setCode} #{card.collectorNumber}</span>
+          {inStock && card.fromPricePhp !== null ? (
+            <strong>{options.length > 1 ? `from ${formatPhp(card.fromPricePhp)}` : formatPhp(card.fromPricePhp)}</strong>
+          ) : null}
+          <span>{card.setCode.toUpperCase()} #{card.collectorNumber}</span>
         </div>
         <dl className="meta-grid">
-          <div><dt>Condition</dt><dd>{card.stock > 0 ? card.condition : "Out of stock"}</dd></div>
-          <div><dt>Printing</dt><dd>{card.stock > 0 ? card.printing : card.printing}</dd></div>
-          <div><dt>Type</dt><dd>{card.cardType}</dd></div>
-          <div><dt>Mana value</dt><dd>{card.manaValue}</dd></div>
-          <div><dt>Stock</dt><dd>{card.stock}</dd></div>
-          <div><dt>Price</dt><dd>{formatCatalogPrice(card)}</dd></div>
+          {card.typeLine ? <div><dt>Type</dt><dd>{card.typeLine}</dd></div> : null}
+          {card.manaValue !== null ? <div><dt>Mana value</dt><dd>{card.manaValue}</dd></div> : null}
         </dl>
-        <h2>Available options</h2>
-        <div className="option-list">
-          {availableOptions.length > 0 ? (
-            availableOptions.map((option) => (
-              <div className="option stock-option" key={option.inventoryLotId}>
-                <div>
-                  <strong>{option.condition} / {option.printing}</strong>
-                  <span>{option.setLabel} · {option.stock} available</span>
-                </div>
-                <strong>{formatPhp(option.pricePhp)}</strong>
-              </div>
-            ))
-          ) : (
-            <div className="option">No admin inventory is currently available for this printing.</div>
-          )}
-          {related
-            .filter((option) => option.id !== card.id)
-            .map((option) => (
-              <button
-                className="option"
-                onClick={() => onViewDetails(option.id)}
-                type="button"
-                key={option.id}
-              >
-                Also available: {option.setCode} - {option.condition} - {option.printing} -{" "}
-                {formatPhp(option.pricePhp)}
-              </button>
-            ))}
-        </div>
-        <button className="button detail-action" disabled={card.stock <= 0} onClick={() => onAddToCart(legacyToCartItem(card))} type="button">
-          <ShoppingCart size={16} />
-          Add to cart
-        </button>
+        {inStock ? (
+          <>
+            <h2>Available options</h2>
+            <ul className="option-list">
+              {options.map((option) => {
+                const badge = languageBadge(option.language);
+                return (
+                  <li className="option stock-option" key={option.inventoryLotId}>
+                    <div>
+                      <strong>{option.condition} · {option.finish}</strong>
+                      <span>{option.qty} available</span>
+                    </div>
+                    {badge ? <span className="lang-badge">{badge}</span> : null}
+                    <strong>{formatPhp(option.pricePhp)}</strong>
+                    <button
+                      className="button"
+                      aria-label={`Add ${option.condition} ${option.finish}${badge ? ` ${badge}` : ""} to cart`}
+                      onClick={() => onAddToCart(toCartItem(card, option))}
+                      type="button"
+                    >
+                      <ShoppingCart size={16} />
+                      Add
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </>
+        ) : null}
+        {otherPrintings.length > 0 ? (
+          <>
+            <h2>Other printings</h2>
+            <div className="option-list">
+              {otherPrintings.map((printing) => (
+                <button className="option" key={printing.scryfallId} onClick={() => onViewDetails(printing.scryfallId)} type="button">
+                  {printing.setCode.toUpperCase()} #{printing.collectorNumber}
+                  {printing.fromPricePhp !== null ? ` - from ${formatPhp(printing.fromPricePhp)}` : ""}
+                </button>
+              ))}
+            </div>
+          </>
+        ) : null}
       </div>
     </section>
   );

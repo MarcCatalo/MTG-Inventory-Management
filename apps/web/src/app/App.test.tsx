@@ -46,6 +46,21 @@ beforeEach(() => {
     if (url === "/api/catalog/meta") {
       return Promise.resolve(new Response(JSON.stringify({ version: 1, sets: [], types: [], formats: [], rarities: [] })));
     }
+    if (url.startsWith("/api/catalog/cards/sol-id")) {
+      return Promise.resolve(
+        new Response(
+          JSON.stringify({
+            card: { ...solRing, typeLine: "Artifact", manaValue: 1, colorIdentity: [], legalFormats: [], imageLarge: null, releasedAt: null },
+            options: [
+              { inventoryLotId: 11, condition: "NM", finish: "nonfoil", language: "en", qty: 2, pricePhp: 150 },
+              { inventoryLotId: 12, condition: "LP", finish: "foil", language: "ja", qty: 1, pricePhp: 900 },
+            ],
+            otherPrintings: [],
+            version: 1,
+          })
+        )
+      );
+    }
     if (url.startsWith("/api/catalog?")) {
       return Promise.resolve(
         new Response(JSON.stringify({ items: [solRing], total: 1, page: 1, pageSize: 60, totalPages: 1, version: 1 }))
@@ -99,7 +114,10 @@ describe("App shell", () => {
     render(<App />);
 
     const tile = await screen.findByRole("article", { name: "Sol Ring" });
-    await user.click(within(tile).getByRole("button", { name: "Add Sol Ring" }));
+    await user.click(within(tile).getByRole("button", { name: "Sol Ring" }));
+    expect(window.location.pathname).toBe("/customer/cards/sol-id");
+    expect(await screen.findByRole("heading", { name: "Card Details" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: /Add LP foil JP to cart/ }));
 
     expect(screen.getByRole("dialog", { name: "Successfully added to cart" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Continue browsing" }));
@@ -107,6 +125,20 @@ describe("App shell", () => {
     expect(screen.queryByRole("dialog", { name: "Successfully added to cart" })).not.toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Mana Hub" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/customer");
+  });
+
+  it("restores the catalog URL when going back from a detail opened from it", async () => {
+    const user = userEvent.setup();
+    window.history.pushState(null, "", "/customer?inStock=1");
+
+    render(<App />);
+
+    const tile = await screen.findByRole("article", { name: "Sol Ring" });
+    await user.click(within(tile).getByRole("button", { name: "Sol Ring" }));
+    await user.click(await screen.findByRole("button", { name: "Back to catalog" }));
+
+    expect(await screen.findByRole("article", { name: "Sol Ring" })).toBeInTheDocument();
+    expect(window.location.pathname + window.location.search).toBe("/customer?inStock=1");
   });
 
   it("toggles dark mode from the settings view", async () => {

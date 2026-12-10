@@ -1,12 +1,10 @@
 import { ArrowLeft, LogOut, Moon, Plus, RefreshCw, Settings, ShoppingCart, Store, Upload } from "lucide-react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addCartItem, removeCartItem, updateCartQuantity, type CartItem } from "../features/customer/cart";
 import { CustomerCardDetailPage } from "../features/customer/CustomerCardDetailPage";
 import { CustomerCartPage } from "../features/customer/CustomerCartPage";
 import { CustomerCatalogPage } from "../features/customer/CustomerCatalogPage";
-import { type CustomerCatalogItem } from "../features/customer/catalog";
-import { sampleCatalog } from "../features/customer/sampleCatalog";
 import { AddCardPanel } from "../features/inventory/AddCardPanel";
 import { InventoryPage } from "../features/inventory/InventoryPage";
 import { SalesLogPage } from "../features/sales/SalesLogPage";
@@ -42,8 +40,8 @@ function AppContent() {
   const [isAddCardOpen, setIsAddCardOpen] = useState(false);
   const [inventoryRefreshKey, setInventoryRefreshKey] = useState(0);
   const [defaultMultiplier, setDefaultMultiplier] = useState("50");
-  // Old detail page still reads the sample list until Task 11 moves it to the catalog API.
-  const [customerCards] = useState<CustomerCatalogItem[]>(sampleCatalog);
+  // True when the previous history entry is the catalog list, so Back can restore its filters.
+  const cameFromCatalog = useRef(false);
   const [selectedCustomerListingId, setSelectedCustomerListingId] = useState<string | null>(
     initialRoute.selectedCustomerListingId
   );
@@ -152,10 +150,20 @@ function AppContent() {
   }, [page]);
 
   function openCustomerDetails(listingId: string) {
+    cameFromCatalog.current = page === "Customer Catalog" && !selectedCustomerListingId;
     setPortal("customer");
     setSelectedCustomerListingId(listingId);
     setPage("Customer Catalog");
     pushPath(`/customer/cards/${listingId}`);
+  }
+
+  function backToCatalog() {
+    if (cameFromCatalog.current) {
+      cameFromCatalog.current = false;
+      window.history.back();
+    } else {
+      navigateToPage("Customer Catalog");
+    }
   }
 
   function navigateToPage(nextPage: Page) {
@@ -286,10 +294,9 @@ function AppContent() {
         ) : null}
         {page === "Customer Catalog" && selectedCustomerListingId ? (
           <CustomerCardDetailPage
-            cards={customerCards}
-            listingId={selectedCustomerListingId}
+            scryfallId={selectedCustomerListingId}
             onAddToCart={addCustomerCartItem}
-            onBackToCatalog={() => setSelectedCustomerListingId(null)}
+            onBackToCatalog={backToCatalog}
             onViewDetails={openCustomerDetails}
           />
         ) : null}

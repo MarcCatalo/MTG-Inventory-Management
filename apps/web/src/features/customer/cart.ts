@@ -63,3 +63,15 @@ export function getCartTotal(cart: CartItem[]): number {
 function clampQuantity(quantity: number, stock: number): number {
   return Math.max(1, Math.min(Math.floor(quantity), stock));
 }
+
+export function formatPhp(value: number): string {
+  return `₱${value.toLocaleString("en-US")}`;
+}
+
+const LANGUAGE_BADGES: Record<string, string> = { ja: "JP" };
+
+/** Short badge text for a non-English language; null for English. */
+export function languageBadge(language: string): string | null {
+  if (language === "en") return null;
+  return LANGUAGE_BADGES[language] ?? language.toUpperCase();
+}
