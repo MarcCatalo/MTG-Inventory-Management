@@ -26,8 +26,16 @@ function toList(value: unknown): unknown {
   return parts.length > 0 ? parts : undefined;
 }
 
+export const CATALOG_MAX_LIST_VALUES = 10;
+
 function listOf<T extends z.ZodTypeAny>(item: T) {
-  return z.preprocess(toList, z.array(item).optional());
+  return z.preprocess(
+    toList,
+    z
+      .array(item)
+      .max(CATALOG_MAX_LIST_VALUES, `A filter accepts at most ${CATALOG_MAX_LIST_VALUES} values`)
+      .optional(),
+  );
 }
 
 function toBoolean(value: unknown): unknown {

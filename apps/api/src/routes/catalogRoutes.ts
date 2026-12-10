@@ -46,12 +46,7 @@ export function catalogRoutes(repository: CatalogRepository, db: Db): Router {
   router.get(
     "/catalog",
     asyncHandler(async (request, response) => {
-      const parsed = catalogQuerySchema.safeParse(request.query);
-      if (!parsed.success) {
-        response.status(400).json({ error: parsed.error.issues[0]?.message ?? "Invalid query" });
-        return;
-      }
-      const query = parsed.data;
+      const query = catalogQuerySchema.parse(request.query); // ZodError -> 400 via the error handler
       const version = await getCatalogVersion(db);
       const { items, total } = await repository.search(query);
       const page: CatalogPage = {

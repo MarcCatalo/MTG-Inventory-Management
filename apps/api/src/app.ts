@@ -9,6 +9,8 @@ import { InventoryRepository } from "./repositories/inventoryRepository";
 import { PriceHistoryRepository } from "./repositories/priceHistoryRepository";
 import { SalesRepository } from "./repositories/salesRepository";
 import { requireAdmin, type TokenVerifier } from "./http/auth";
+import { errorHandler } from "./http/errorHandler";
+import { rejectLongQueryStrings, securityHeaders } from "./http/securityHeaders";
 import { catalogRoutes } from "./routes/catalogRoutes";
 import { cronRoutes } from "./routes/cronRoutes";
 import { healthRoutes } from "./routes/healthRoutes";
@@ -61,6 +63,9 @@ export function createApp(db: Db, auth: AppAuth, dependencies: AppDependencies =
   );
   const salesService = new SalesService(inventoryRepository, salesRepository);
 
+  app.disable("x-powered-by");
+  app.use(securityHeaders());
+  app.use(rejectLongQueryStrings());
   app.use(
     cors({
       origin: [/^http:\/\/localhost:\d+$/, /^http:\/\/127\.0\.0\.1:\d+$/],
@@ -83,17 +88,7 @@ export function createApp(db: Db, auth: AppAuth, dependencies: AppDependencies =
   app.use("/api", salesRoutes(salesService));
   app.use("/api", settingsRoutes(settingsService, inventoryService));
 
-  app.use(
-    (
-      error: unknown,
-      _request: express.Request,
-      response: express.Response,
-      _next: express.NextFunction,
-    ) => {
-      const message = error instanceof Error ? error.message : "Unknown error";
-      response.status(500).json({ error: message });
-    },
-  );
+  app.use(errorHandler);
 
   return app;
 }

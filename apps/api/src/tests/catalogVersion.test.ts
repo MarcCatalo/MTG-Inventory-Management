@@ -163,7 +163,7 @@ describe("catalog version bump on writes", () => {
     const unauthorizedCron = await request(app).get("/api/cron/refresh-prices");
 
     expect(read.status).toBe(200);
-    expect(invalid.status).toBeGreaterThanOrEqual(400);
+    expect(invalid.status).toBe(400);
     expect(unauthorizedCron.status).toBe(401);
     expect(await getCatalogVersion(db)).toBe(before);
   });
