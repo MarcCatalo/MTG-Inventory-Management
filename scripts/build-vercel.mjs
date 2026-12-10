@@ -8,10 +8,13 @@ import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
+import { buildRoutes } from "./vercelRoutes.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, ".vercel", "output");
 const REGION = "sin1"; // Singapore, next to the Supabase ap-southeast-1 database
+// Same fallback as apps/web/src/app/auth.ts; the CSP must allow whatever the SPA talks to.
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || "https://lfznbseqxevhaadjmdzy.supabase.co";
 
 rmSync(out, { recursive: true, force: true });
 
@@ -51,17 +54,13 @@ writeFileSync(
   ),
 );
 
-// 3. Routing: /api/* -> function, real files -> CDN, everything else -> SPA shell
+// 3. Routing: /api/* -> function, SPA security headers, real files -> CDN, everything else -> SPA shell
 writeFileSync(
   join(out, "config.json"),
   JSON.stringify(
     {
       version: 3,
-      routes: [
-        { src: "^/api(?:/.*)?$", dest: "/api" },
-        { handle: "filesystem" },
-        { src: "^/.*$", dest: "/index.html" },
-      ],
+      routes: buildRoutes(SUPABASE_URL),
       // Daily price refresh at 21:00 UTC (~5am PH), after TCGCSV's ~20:00 UTC
       // update. Vercel sends "Authorization: Bearer $CRON_SECRET".
       crons: [{ path: "/api/cron/refresh-prices", schedule: "0 21 * * *" }],

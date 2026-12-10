@@ -1,11 +1,10 @@
 import { ArrowLeft, LogOut, Moon, Plus, RefreshCw, Settings, ShoppingCart, Store, Upload } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { addCartItem, removeCartItem, updateCartQuantity, type CartItem } from "../features/customer/cart";
 import { CustomerCardDetailPage } from "../features/customer/CustomerCardDetailPage";
 import { CustomerCartPage } from "../features/customer/CustomerCartPage";
 import { CustomerCatalogPage } from "../features/customer/CustomerCatalogPage";
-import { type CustomerCatalogItem } from "../features/customer/catalog";
-import { sampleCatalog } from "../features/customer/sampleCatalog";
 import { AddCardPanel } from "../features/inventory/AddCardPanel";
 import { InventoryPage } from "../features/inventory/InventoryPage";
 import { SalesLogPage } from "../features/sales/SalesLogPage";
@@ -13,6 +12,7 @@ import { SettingsPage } from "../features/settings/SettingsPage";
 import { fetchSettings, updateSettings } from "./apiClient";
 import { signOut, useAdminSession } from "./auth";
 import { LoginPage } from "./LoginPage";
+import { queryClient } from "./queryClient";
 
 type AdminPage = "Inventory" | "Sales Log" | "Import Review" | "Settings";
 type CustomerPage = "Customer Catalog" | "Customer Cart";
@@ -23,6 +23,14 @@ const adminPages: AdminPage[] = ["Inventory", "Sales Log", "Import Review", "Set
 const customerPages: CustomerPage[] = ["Customer Catalog", "Customer Cart"];
 
 export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AppContent />
+    </QueryClientProvider>
+  );
+}
+
+function AppContent() {
   const session = useAdminSession();
   const isSignedIn = session.status === "signedIn";
   const initialRoute = getRouteState();
@@ -32,7 +40,8 @@ export function App() {
   const [isAddCardOpen, setIsAddCardOpen] = useState(false);
   const [inventoryRefreshKey, setInventoryRefreshKey] = useState(0);
   const [defaultMultiplier, setDefaultMultiplier] = useState("50");
-  const [customerCards, setCustomerCards] = useState<CustomerCatalogItem[]>(sampleCatalog);
+  // True when the previous history entry is the catalog list, so Back can restore its filters.
+  const cameFromCatalog = useRef(false);
   const [selectedCustomerListingId, setSelectedCustomerListingId] = useState<string | null>(
     initialRoute.selectedCustomerListingId
   );
@@ -141,10 +150,20 @@ export function App() {
   }, [page]);
 
   function openCustomerDetails(listingId: string) {
+    cameFromCatalog.current = page === "Customer Catalog" && !selectedCustomerListingId;
     setPortal("customer");
     setSelectedCustomerListingId(listingId);
     setPage("Customer Catalog");
     pushPath(`/customer/cards/${listingId}`);
+  }
+
+  function backToCatalog() {
+    if (cameFromCatalog.current) {
+      cameFromCatalog.current = false;
+      window.history.back();
+    } else {
+      navigateToPage("Customer Catalog");
+    }
   }
 
   function navigateToPage(nextPage: Page) {
@@ -271,19 +290,13 @@ export function App() {
           <SalesLogPage />
         ) : null}
         {page === "Customer Catalog" && !selectedCustomerListingId ? (
-          <CustomerCatalogPage
-            cards={customerCards}
-            onCatalogLoaded={setCustomerCards}
-            onAddToCart={addCustomerCartItem}
-            onViewDetails={openCustomerDetails}
-          />
+          <CustomerCatalogPage onAddToCart={addCustomerCartItem} onViewDetails={openCustomerDetails} />
         ) : null}
         {page === "Customer Catalog" && selectedCustomerListingId ? (
           <CustomerCardDetailPage
-            cards={customerCards}
-            listingId={selectedCustomerListingId}
+            scryfallId={selectedCustomerListingId}
             onAddToCart={addCustomerCartItem}
-            onBackToCatalog={() => setSelectedCustomerListingId(null)}
+            onBackToCatalog={backToCatalog}
             onViewDetails={openCustomerDetails}
           />
         ) : null}

@@ -15,7 +15,7 @@ export interface Db {
 
 export function createDatabase(
   connectionString = process.env.DATABASE_URL,
-): Db {
+): Db & { end(): Promise<void> } {
   if (!connectionString) {
     throw new Error(
       "DATABASE_URL is not set. Use the Supabase transaction pooler connection string.",
@@ -37,6 +37,7 @@ export function createDatabase(
 
   return {
     query: wrap(pool),
+    end: () => pool.end(),
     async transaction(fn) {
       const client = await pool.connect();
       try {

@@ -124,6 +124,49 @@ ALTER TABLE price_history ADD COLUMN IF NOT EXISTS source_updated_at TEXT;
 CREATE INDEX IF NOT EXISTS price_history_lot_source_idx
   ON price_history (inventory_lot_id, source_updated_at);
 
+-- Own catalog of English paper printings (replaces live Scryfall lookups).
+CREATE EXTENSION IF NOT EXISTS pg_trgm;
+
+CREATE TABLE IF NOT EXISTS catalog_cards (
+  scryfall_id TEXT PRIMARY KEY,
+  oracle_id TEXT,
+  name TEXT NOT NULL,
+  name_search TEXT NOT NULL,
+  set_code TEXT NOT NULL,
+  set_name TEXT NOT NULL,
+  set_type TEXT,
+  collector_number TEXT NOT NULL,
+  collector_number_sort INTEGER,
+  lang TEXT NOT NULL DEFAULT 'en',
+  rarity TEXT NOT NULL,
+  colors TEXT[] NOT NULL DEFAULT '{}',
+  color_identity TEXT[] NOT NULL DEFAULT '{}',
+  mana_value DOUBLE PRECISION,
+  type_line TEXT,
+  primary_types TEXT[] NOT NULL DEFAULT '{}',
+  finishes TEXT[] NOT NULL DEFAULT '{}',
+  legal_formats TEXT[] NOT NULL DEFAULT '{}',
+  image_small TEXT,
+  image_normal TEXT,
+  image_large TEXT,
+  released_at DATE,
+  source TEXT NOT NULL DEFAULT 'scryfall_bulk',
+  updated_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')
+);
+CREATE INDEX IF NOT EXISTS catalog_cards_name_trgm_idx ON catalog_cards USING GIN (name_search gin_trgm_ops);
+CREATE INDEX IF NOT EXISTS catalog_cards_set_code_idx ON catalog_cards (set_code);
+CREATE INDEX IF NOT EXISTS catalog_cards_rarity_idx ON catalog_cards (rarity);
+CREATE INDEX IF NOT EXISTS catalog_cards_released_idx ON catalog_cards (released_at DESC);
+CREATE INDEX IF NOT EXISTS catalog_cards_set_number_idx ON catalog_cards (set_code, collector_number_sort);
+CREATE INDEX IF NOT EXISTS catalog_cards_oracle_idx ON catalog_cards (oracle_id);
+CREATE INDEX IF NOT EXISTS catalog_cards_color_identity_idx ON catalog_cards USING GIN (color_identity);
+CREATE INDEX IF NOT EXISTS catalog_cards_legal_formats_idx ON catalog_cards USING GIN (legal_formats);
+CREATE INDEX IF NOT EXISTS catalog_cards_primary_types_idx ON catalog_cards USING GIN (primary_types);
+CREATE INDEX IF NOT EXISTS catalog_cards_finishes_idx ON catalog_cards USING GIN (finishes);
+
+CREATE INDEX IF NOT EXISTS inventory_lots_in_stock_idx
+  ON inventory_lots (scryfall_id) WHERE qty > 0 AND NOT is_sold_out;
+
 -- Only the API server (direct Postgres connection) touches these tables.
 -- RLS with no policies blocks Supabase's public REST/anon access entirely.
 ALTER TABLE inventory_lots ENABLE ROW LEVEL SECURITY;
@@ -133,6 +176,7 @@ ALTER TABLE sale_items ENABLE ROW LEVEL SECURITY;
 ALTER TABLE settings ENABLE ROW LEVEL SECURITY;
 ALTER TABLE import_batches ENABLE ROW LEVEL SECURITY;
 ALTER TABLE import_rows ENABLE ROW LEVEL SECURITY;
+ALTER TABLE catalog_cards ENABLE ROW LEVEL SECURITY;
 
 INSERT INTO settings (key, value) VALUES
   ('default_multiplier', '50'),
@@ -146,7 +190,8 @@ INSERT INTO settings (key, value) VALUES
   ('condition_pct_lp', '85'),
   ('condition_pct_mp', '70'),
   ('condition_pct_hp', '55'),
-  ('condition_pct_dmg', '40')
+  ('condition_pct_dmg', '40'),
+  ('catalog_version', '1')
 ON CONFLICT (key) DO NOTHING;
 
 -- Prices now come from TCGplayer via TCGCSV.
