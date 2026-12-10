@@ -23,6 +23,14 @@ describe("isCatalogPrinting", () => {
   });
 });
 
+describe("isCatalogPrinting set_type", () => {
+  it("rejects a card whose only disqualifier is set_type memorabilia", () => {
+    const base = byName("Test Human");
+    expect(isCatalogPrinting(base)).toBe(true);
+    expect(isCatalogPrinting({ ...base, set_type: "memorabilia" })).toBe(false);
+  });
+});
+
 describe("toCatalogRow", () => {
   it("uses the front face image for a DFC without top-level images", () => {
     const dfc = byName("Delver Test // Insectile Test");

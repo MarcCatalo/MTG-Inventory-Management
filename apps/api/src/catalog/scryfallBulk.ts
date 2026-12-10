@@ -1,7 +1,7 @@
 export const CATALOG_LANGS = ["en"] as const;
 
 const EXCLUDED_LAYOUTS = new Set(["token", "double_faced_token", "emblem", "art_series"]);
-const EXCLUDED_SET_TYPES = new Set(["token", "memorabilia", "minigame"]);
+const EXCLUDED_SET_TYPES = new Set(["token", "memorabilia"]);
 const PRIMARY_TYPE_WORDS = [
   "Artifact",
   "Battle",
