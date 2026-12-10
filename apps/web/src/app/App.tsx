@@ -1,4 +1,5 @@
 import { ArrowLeft, LogOut, Moon, Plus, RefreshCw, Settings, ShoppingCart, Store, Upload } from "lucide-react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { useEffect, useMemo, useState } from "react";
 import { addCartItem, removeCartItem, updateCartQuantity, type CartItem } from "../features/customer/cart";
 import { CustomerCardDetailPage } from "../features/customer/CustomerCardDetailPage";
@@ -13,6 +14,7 @@ import { SettingsPage } from "../features/settings/SettingsPage";
 import { fetchSettings, updateSettings } from "./apiClient";
 import { signOut, useAdminSession } from "./auth";
 import { LoginPage } from "./LoginPage";
+import { queryClient } from "./queryClient";
 
 type AdminPage = "Inventory" | "Sales Log" | "Import Review" | "Settings";
 type CustomerPage = "Customer Catalog" | "Customer Cart";
@@ -23,6 +25,14 @@ const adminPages: AdminPage[] = ["Inventory", "Sales Log", "Import Review", "Set
 const customerPages: CustomerPage[] = ["Customer Catalog", "Customer Cart"];
 
 export function App() {
+  return (
+    <QueryClientProvider client={queryClient}>
+      <AppContent />
+    </QueryClientProvider>
+  );
+}
+
+function AppContent() {
   const session = useAdminSession();
   const isSignedIn = session.status === "signedIn";
   const initialRoute = getRouteState();
