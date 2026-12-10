@@ -1,4 +1,6 @@
 
+import type { ScryfallBulkCard } from "../catalog/scryfallBulk";
+
 const SCRYFALL_BASE_URL = "https://api.scryfall.com";
 const USER_AGENT =
   "MTGInventoryManager/0.1 (local browser app; contact: local-user)";
@@ -81,6 +83,22 @@ export class ScryfallClient {
     return mapScryfallCard(
       await this.request<ScryfallCardApiResponse>(`/cards/${scryfallId}`),
     );
+  }
+
+  /** Raw Scryfall card object, as stored in the bulk catalog. */
+  async getBulkCard(scryfallId: string): Promise<ScryfallBulkCard> {
+    return this.request<ScryfallBulkCard>(`/cards/${scryfallId}`);
+  }
+
+  async getBulkDownloadUri(type: "default_cards"): Promise<string> {
+    const response = await this.request<{
+      data: Array<{ type: string; download_uri: string }>;
+    }>("/bulk-data");
+    const entry = response.data.find((item) => item.type === type);
+    if (!entry) {
+      throw new Error(`Scryfall bulk data "${type}" not found`);
+    }
+    return entry.download_uri;
   }
 
   private async request<T>(path: string): Promise<T> {
