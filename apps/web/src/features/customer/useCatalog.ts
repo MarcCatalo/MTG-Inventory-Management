@@ -35,13 +35,14 @@ export function useCatalogPage(query: CatalogQuery) {
   });
 
   const data = result.data;
-  const dataVersion = data?.version;
   const key = serializeCatalogQuery(query);
   useEffect(() => {
-    if (version === undefined || !data || dataVersion !== version || data.page >= data.totalPages) return;
-    void prefetchPage(queryClient, { ...query, page: data.page + 1 }, version);
+    // Skip while showing the previous query's page (keepPreviousData placeholder).
+    if (version === undefined || !data || result.isPlaceholderData) return;
+    if (data.version !== version || data.page !== query.page || query.page >= data.totalPages) return;
+    void prefetchPage(queryClient, { ...query, page: query.page + 1 }, version);
     // `key` captures every query field.
-  }, [queryClient, version, data, dataVersion, key]);
+  }, [queryClient, version, data, result.isPlaceholderData, key]);
 
   return result;
 }
