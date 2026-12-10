@@ -1,6 +1,7 @@
 import type { Db } from "../db/connection";
 import { NOW_UTC_TEXT } from "../repositories/inventoryRepository";
-import type { CatalogRow } from "./scryfallBulk";
+import type { InventoryLot } from "@mtg-inventory/shared";
+import { normalizeName, type CatalogRow } from "./scryfallBulk";
 
 const COLUMNS = [
   "scryfall_id",
@@ -67,6 +68,35 @@ function toParams(row: CatalogRow): unknown[] {
 
 function valuesTuple(offset: number): string {
   return `(${COLUMNS.map((col, i) => `$${offset + i + 1}${CASTS[col] ?? ""}`).join(", ")})`;
+}
+
+/** Minimal catalog row for a card that was added as a lot before the bulk import knew it. */
+export function lotToCatalogRow(lot: InventoryLot): CatalogRow {
+  return {
+    scryfallId: lot.scryfallId,
+    oracleId: lot.oracleId,
+    name: lot.cardName,
+    nameSearch: normalizeName(lot.cardName),
+    setCode: lot.setCode,
+    setName: lot.setName,
+    setType: null,
+    collectorNumber: lot.collectorNumber,
+    collectorNumberSort: null,
+    lang: "en",
+    rarity: lot.rarity,
+    colors: [],
+    colorIdentity: lot.colorIdentity,
+    manaValue: null,
+    typeLine: null,
+    primaryTypes: [],
+    finishes: [],
+    legalFormats: [],
+    imageSmall: lot.imageUris?.small ?? null,
+    imageNormal: lot.imageUris?.normal ?? null,
+    imageLarge: lot.imageUris?.large ?? null,
+    releasedAt: null,
+    source: "inventory",
+  };
 }
 
 export class CatalogRepository {

@@ -1,6 +1,8 @@
 import cors from "cors";
 import express from "express";
 import type { Db } from "./db/connection";
+import { CatalogRepository } from "./catalog/catalogRepository";
+import { bumpVersionOnWrite } from "./catalog/catalogVersion";
 import { ScryfallClient } from "./providers/scryfallClient";
 import { TcgcsvClient, type TcgcsvSource } from "./providers/tcgcsvClient";
 import { InventoryRepository } from "./repositories/inventoryRepository";
@@ -54,6 +56,7 @@ export function createApp(db: Db, auth: AppAuth, dependencies: AppDependencies =
     inventoryRepository,
     pricingService,
     priceHistoryRepository,
+    new CatalogRepository(db),
   );
   const salesService = new SalesService(inventoryRepository, salesRepository);
 
@@ -66,6 +69,8 @@ export function createApp(db: Db, auth: AppAuth, dependencies: AppDependencies =
   // Public: health check and the customer storefront catalog.
   app.use("/api", healthRoutes());
   app.use("/api", catalogRoutes(inventoryService));
+  // Every write below (admin edits, sales, cron jobs) bumps the catalog version.
+  app.use("/api", bumpVersionOnWrite(db));
   // Scheduled jobs authenticate with CRON_SECRET instead of a user sign-in.
   app.use("/api", cronRoutes(inventoryService, auth.cronSecret));
 

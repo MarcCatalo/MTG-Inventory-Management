@@ -7,6 +7,7 @@ import type {
   InventoryRepository,
   ListLotsOptions,
 } from "../repositories/inventoryRepository";
+import { lotToCatalogRow, type CatalogRepository } from "../catalog/catalogRepository";
 import type { PriceHistoryRepository } from "../repositories/priceHistoryRepository";
 import type { TcgcsvPricingService } from "./tcgcsvPricingService";
 
@@ -15,10 +16,13 @@ export class InventoryService {
     private readonly inventoryRepository: InventoryRepository,
     private readonly pricingService: TcgcsvPricingService,
     private readonly priceHistoryRepository: PriceHistoryRepository,
+    private readonly catalogRepository: CatalogRepository,
   ) {}
 
-  createLot(input: CreateInventoryLotInput): Promise<InventoryLot> {
-    return this.inventoryRepository.create(input);
+  async createLot(input: CreateInventoryLotInput): Promise<InventoryLot> {
+    const lot = await this.inventoryRepository.create(input);
+    await this.catalogRepository.insertIfMissing(lotToCatalogRow(lot));
+    return lot;
   }
 
   listLots(options: ListLotsOptions = {}): Promise<InventoryLot[]> {

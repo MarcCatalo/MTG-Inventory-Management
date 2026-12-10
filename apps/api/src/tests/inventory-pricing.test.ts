@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CreateInventoryLotInput } from "@mtg-inventory/shared";
 import { createTestDatabase } from "./testDatabase";
 import { FakeIdLookup, FakeTcgcsv } from "./fakeTcgcsv";
+import { CatalogRepository } from "../catalog/catalogRepository";
 import { InventoryRepository } from "../repositories/inventoryRepository";
 import { PriceHistoryRepository } from "../repositories/priceHistoryRepository";
 import { SettingsRepository } from "../repositories/settingsRepository";
@@ -62,6 +63,7 @@ async function setup(idLookup = new FakeIdLookup()) {
     inventoryRepository,
     pricingService,
     priceHistoryRepository,
+    new CatalogRepository(db),
   );
   return { inventoryService, priceHistoryRepository, settingsService, tcgcsv };
 }
