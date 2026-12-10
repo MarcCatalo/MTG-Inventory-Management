@@ -85,6 +85,28 @@ describe("error responses", () => {
     expect(json).toHaveBeenCalledWith({ error: result.error!.issues[0]!.message });
   });
 
+  it("answers a malformed JSON body with a safe 400 and does not log it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await request(await setup())
+      .post("/api/inventory")
+      .set("Content-Type", "application/json")
+      .send("{bad");
+    expect(response.status).toBe(400);
+    expect(response.body).toEqual({ error: "Invalid request body" });
+    expect(log).not.toHaveBeenCalled();
+  });
+
+  it("answers an oversized JSON body with 413 and does not log it", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const response = await request(await setup())
+      .post("/api/inventory")
+      .set("Content-Type", "application/json")
+      .send(JSON.stringify({ notes: "a".repeat(200_000) }));
+    expect(response.status).toBe(413);
+    expect(response.body).toEqual({ error: "Payload too large" });
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it("returns 400 for an invalid admin body instead of leaking a 500", async () => {
     const app = createApp(
       await createTestDatabase(),
