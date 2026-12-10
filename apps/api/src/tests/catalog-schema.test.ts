@@ -36,4 +36,33 @@ describe("catalog schema", () => {
     );
     await expect(pglite.exec(schemaSql)).resolves.toBeDefined();
   });
+
+  it("accepts a NULL collector_number_sort", async () => {
+    const db = await createTestDatabase();
+    await db.query(
+      `INSERT INTO catalog_cards
+        (scryfall_id, name, name_search, set_code, set_name, set_type,
+         collector_number, collector_number_sort, rarity)
+       VALUES ('sf-a', 'Card A', 'card a', 'tst', 'Test Set', 'expansion', 'A', NULL, 'rare')`,
+    );
+    const rows = await db.query<{ collector_number_sort: number | null }>(
+      "SELECT collector_number_sort FROM catalog_cards WHERE scryfall_id = 'sf-a'",
+    );
+    expect(rows[0]?.collector_number_sort).toBeNull();
+  });
+
+  it("accepts a partial inventory-source row without set_type", async () => {
+    const db = await createTestDatabase();
+    await db.query(
+      `INSERT INTO catalog_cards
+        (scryfall_id, name, name_search, set_code, set_name, collector_number,
+         rarity, color_identity, image_normal, source)
+       VALUES ('sf-inv', 'Lot Card', 'lot card', 'tst', 'Test Set', '7',
+         'common', '{R}', 'https://img/n.jpg', 'inventory')`,
+    );
+    const rows = await db.query<{ set_type: string | null; source: string }>(
+      "SELECT set_type, source FROM catalog_cards WHERE scryfall_id = 'sf-inv'",
+    );
+    expect(rows[0]).toEqual({ set_type: null, source: "inventory" });
+  });
 });
