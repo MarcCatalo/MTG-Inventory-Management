@@ -5,7 +5,7 @@ import { getCatalogVersion } from "../catalog/catalogVersion";
 import type { Db } from "../db/connection";
 import { asyncHandler } from "../http/asyncHandler";
 
-const META_CACHE = "public, s-maxage=30, stale-while-revalidate=300";
+const META_CACHE = "public, s-maxage=5, stale-while-revalidate=25";
 const IMMUTABLE_CACHE = "public, s-maxage=31536000, immutable";
 
 /**

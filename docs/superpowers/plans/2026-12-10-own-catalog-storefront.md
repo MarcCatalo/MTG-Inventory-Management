@@ -18,7 +18,7 @@
 - `pageSize` max 60 (default 60); `page` capped at 200.
 - Selling price of a lot = `COALESCE(suggested_price_php, buy_price_php_per_copy)`.
 - A lot is in stock when `qty > 0 AND NOT is_sold_out`.
-- Cache headers: list/detail with current `v` → `public, s-maxage=31536000, immutable`; stale or missing `v` → `no-store`; meta → `public, s-maxage=30, stale-while-revalidate=300`.
+- Cache headers: list/detail with current `v` → `public, s-maxage=31536000, immutable`; stale or missing `v` → `no-store`; meta → `public, s-maxage=5, stale-while-revalidate=25`.
 - Out-of-stock cards never expose a price or an Add button.
 - Importer never deletes `catalog_cards` rows and never touches `inventory_lots`; lot creation never overwrites a catalog row and never calls Scryfall.
 - Scryfall requests send `User-Agent: MTGInventoryManager/0.2 (private inventory tool)` and `Accept: application/json`.
@@ -266,7 +266,7 @@ Sorts: `newest` → `s.newest DESC NULLS LAST, c.released_at DESC`; `price-*` �
 - Produces: `catalogRoutes(repository: CatalogRepository, db: Db): Router` with `GET /catalog/meta`, `GET /catalog` (query `v` + `catalogQuerySchema`), `GET /catalog/cards/:scryfallId` (query `v`). Old `toCatalogLot` and the all-lots response are removed.
 
 - [ ] **Step 1: Write failing supertest tests:**
-  - `/api/catalog/meta` → 200, `Cache-Control: public, s-maxage=30, stale-while-revalidate=300`, body has `version`.
+  - `/api/catalog/meta` → 200, `Cache-Control: public, s-maxage=5, stale-while-revalidate=25`, body has `version`.
   - `/api/catalog?v=<current>` → `Cache-Control: public, s-maxage=31536000, immutable`, body shape `CatalogPage` with `version`.
   - `/api/catalog?v=<stale>` and without `v` → same body, `Cache-Control: no-store`.
   - detail current `v` → immutable header; unknown id → 404 `{ error }`.

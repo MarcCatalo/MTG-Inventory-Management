@@ -28,7 +28,7 @@ const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
  */
 export function bumpVersionOnWrite(db: Db): RequestHandler {
   return (request, response, next) => {
-    const isWrite = !SAFE_METHODS.has(request.method) || request.path.startsWith("/cron/");
+    const isWrite = !SAFE_METHODS.has(request.method) || request.path.toLowerCase().startsWith("/cron/");
     if (!isWrite) {
       next();
       return;
@@ -46,7 +46,11 @@ export function bumpVersionOnWrite(db: Db): RequestHandler {
         .catch((error: unknown) => {
           console.error("Failed to bump catalog version", error);
         })
-        .then(() => originalEnd.apply(this, args));
+        .then(() => originalEnd.apply(this, args))
+        .catch((error: unknown) => {
+          // e.g. the socket closed meanwhile; never leave an unhandled rejection
+          console.error("Failed to end response after catalog version bump", error);
+        });
       return this;
     } as Response["end"];
     next();

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { CatalogCardSummary, CatalogLotOption } from "@mtg-inventory/shared";
 import {
   addCartItem,
+  languageBadge,
   getCartTotal,
   removeCartItem,
   toCartItem,
@@ -111,5 +112,13 @@ describe("toCartItem", () => {
 
   it("falls back to an empty image url", () => {
     expect(toCartItem({ ...card, imageNormal: null }, option).imageUrl).toBe("");
+  });
+});
+
+describe("languageBadge", () => {
+  it("hides English, maps Japanese to JP, and upper-cases other languages", () => {
+    expect(languageBadge("en")).toBeNull();
+    expect(languageBadge("ja")).toBe("JP");
+    expect(languageBadge("de")).toBe("DE");
   });
 });

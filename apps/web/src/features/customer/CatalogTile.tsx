@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from "react";
 import type { CatalogCardSummary } from "@mtg-inventory/shared";
-import { toCartItem, type CartItem } from "./cart";
+import { languageBadge, toCartItem, type CartItem } from "./cart";
 
 type CatalogTileProps = {
   card: CatalogCardSummary;
@@ -40,7 +40,7 @@ export function CatalogTile({ card, eager, onOpen, onHover, onAdd }: CatalogTile
     .filter(Boolean)
     .join(", ");
   const src = card.imageSmall ?? card.imageNormal;
-  const foreign = card.languages.some((language) => language !== "en");
+  const foreign = card.languages.map(languageBadge).find((badge) => badge !== null) ?? null;
 
   return (
     <article
@@ -67,7 +67,7 @@ export function CatalogTile({ card, eager, onOpen, onHover, onAdd }: CatalogTile
         ) : (
           <span className="catalog-tile-noimage" />
         )}
-        {foreign ? <span className="catalog-tile-lang">JP</span> : null}
+        {foreign ? <span className="catalog-tile-lang">{foreign}</span> : null}
       </button>
       <button className="catalog-tile-name" onClick={() => onOpen(card.scryfallId)} type="button">
         <h3 id={titleId}>{card.name}</h3>

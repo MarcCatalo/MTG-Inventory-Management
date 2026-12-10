@@ -14,7 +14,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const out = join(root, ".vercel", "output");
 const REGION = "sin1"; // Singapore, next to the Supabase ap-southeast-1 database
 // Same fallback as apps/web/src/app/auth.ts; the CSP must allow whatever the SPA talks to.
-const SUPABASE_URL = process.env.VITE_SUPABASE_URL ?? "https://lfznbseqxevhaadjmdzy.supabase.co";
+const SUPABASE_URL = process.env.VITE_SUPABASE_URL || "https://lfznbseqxevhaadjmdzy.supabase.co";
 
 rmSync(out, { recursive: true, force: true });
 

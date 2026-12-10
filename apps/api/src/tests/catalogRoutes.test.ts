@@ -37,7 +37,7 @@ describe("public catalog routes", () => {
 
     expect(response.status).toBe(200);
     expect(response.headers["cache-control"]).toBe(
-      "public, s-maxage=30, stale-while-revalidate=300",
+      "public, s-maxage=5, stale-while-revalidate=25",
     );
     expect(response.body.version).toBe(await getCatalogVersion(db));
     expect(response.body.sets).toBeInstanceOf(Array);

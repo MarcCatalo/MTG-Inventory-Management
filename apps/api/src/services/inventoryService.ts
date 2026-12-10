@@ -21,7 +21,13 @@ export class InventoryService {
 
   async createLot(input: CreateInventoryLotInput): Promise<InventoryLot> {
     const lot = await this.inventoryRepository.create(input);
-    await this.catalogRepository.insertIfMissing(lotToCatalogRow(lot));
+    // Best effort: the lot is already saved, so a catalog hiccup must not turn
+    // into a 500 (a retry would duplicate the lot). The next import backfills it.
+    try {
+      await this.catalogRepository.insertIfMissing(lotToCatalogRow(lot));
+    } catch (error) {
+      console.error("Could not add catalog row for new lot", lot.id, error);
+    }
     return lot;
   }
 

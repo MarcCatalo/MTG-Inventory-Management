@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CreateInventoryLotInput } from "@mtg-inventory/shared";
 import { createTestDatabase } from "./testDatabase";
 import { FakeIdLookup, FakeTcgcsv } from "./fakeTcgcsv";
@@ -83,6 +83,22 @@ describe("inventory lots", () => {
     expect(first.tcgplayerMatch).toBe("pending");
     expect(second.buyPricePhpPerCopy).toBe(150);
     expect(await inventoryService.listLots({ includeSoldOut: true })).toHaveLength(2);
+  });
+
+  it("still saves the lot when its catalog row cannot be added", async () => {
+    const { inventoryService } = await setup();
+    const insertSpy = vi
+      .spyOn(CatalogRepository.prototype, "insertIfMissing")
+      .mockRejectedValueOnce(new Error("catalog down"));
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const lot = await inventoryService.createLot(profaneTutorRetro);
+
+    expect(lot.id).toBeGreaterThan(0);
+    expect(await inventoryService.listLots({ includeSoldOut: true })).toHaveLength(1);
+    expect(errorSpy).toHaveBeenCalled();
+    insertSpy.mockRestore();
+    errorSpy.mockRestore();
   });
 });
 

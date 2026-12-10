@@ -21,7 +21,7 @@ export function useCatalogMeta() {
   return useQuery({
     queryKey: ["catalog", "meta"],
     queryFn: ({ signal }) => fetchCatalogMeta(signal),
-    staleTime: 60_000,
+    staleTime: 15_000,
   });
 }
 
