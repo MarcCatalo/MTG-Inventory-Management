@@ -21,6 +21,8 @@ const summary: CatalogCardSummary = {
   finishes: ["nonfoil"],
   languages: ["en", "ja"],
   soleOption: null,
+  printingCount: 1,
+  inStockPrintingCount: 1,
 };
 
 const detail: CatalogCardDetail = {
@@ -38,6 +40,7 @@ const detail: CatalogCardDetail = {
     { inventoryLotId: 7, condition: "LP", finish: "foil", language: "ja", qty: 3, pricePhp: 1000 },
   ],
   otherPrintings: [{ ...summary, scryfallId: "other-id", setCode: "c21", setName: "Commander 2021", collectorNumber: "263" }],
+  otherPrintingCount: 1,
   version: 1,
 };
 
@@ -96,6 +99,23 @@ describe("CustomerCardDetailPage", () => {
 
     await user.click(await screen.findByRole("button", { name: /c21/i }));
     expect(props.onViewDetails).toHaveBeenCalledWith("other-id");
+  });
+
+  it("lists out-of-stock printings too, with the total and a note when the list is capped", async () => {
+    serve({
+      ...detail,
+      otherPrintings: [
+        ...detail.otherPrintings,
+        { ...summary, scryfallId: "sld-id", setCode: "sld", setName: "Secret Lair", collectorNumber: "9", stockQty: 0, fromPricePhp: null },
+      ],
+      otherPrintingCount: 140,
+    });
+    renderPage();
+
+    const list = await screen.findByRole("list", { name: "Other printings" });
+    expect(within(list).getByRole("button", { name: /Secret Lair.*Out of stock/ })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Other printings (140)" })).toBeInTheDocument();
+    expect(screen.getByText(/Showing 2 of 140 printings/)).toBeInTheDocument();
   });
 
   it("shows not-found when the card cannot be loaded", async () => {

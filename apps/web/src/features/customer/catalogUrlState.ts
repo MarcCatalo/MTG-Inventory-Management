@@ -52,6 +52,7 @@ export function serializeCatalogQuery(query: CatalogQuery): string {
   if (query.minPrice !== undefined) add("minPrice", query.minPrice);
   if (query.maxPrice !== undefined) add("maxPrice", query.maxPrice);
   if (query.inStock !== DEFAULTS.inStock) add("inStock", query.inStock ? "1" : "0");
+  if (query.printings !== DEFAULTS.printings) add("printings", query.printings);
   if (query.sort !== DEFAULTS.sort) add("sort", query.sort);
   if (query.page !== DEFAULTS.page) add("page", query.page);
   if (query.pageSize !== DEFAULTS.pageSize) add("pageSize", query.pageSize);

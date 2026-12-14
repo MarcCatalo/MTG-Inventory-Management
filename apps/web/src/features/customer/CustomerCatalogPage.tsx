@@ -91,6 +91,14 @@ export function CustomerCatalogPage({ onViewDetails, onAddToCart }: CustomerCata
           <input checked={query.inStock} onChange={(event) => changeFilters({ inStock: event.target.checked })} type="checkbox" />
           <span>In stock</span>
         </label>
+        <label className="filter-check">
+          <input
+            checked={query.printings === "all"}
+            onChange={(event) => changeFilters({ printings: event.target.checked ? "all" : "grouped" })}
+            type="checkbox"
+          />
+          <span>Show every printing</span>
+        </label>
         <label className="field storefront-sort">
           <span>Sort</span>
           <select onChange={(event) => changeFilters({ sort: event.target.value as CatalogQuery["sort"] })} value={query.sort}>

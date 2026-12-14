@@ -63,7 +63,7 @@ export function CustomerCardDetailPage({
     );
   }
 
-  const { card, options, otherPrintings } = query.data;
+  const { card, options, otherPrintings, otherPrintingCount } = query.data;
   const inStock = options.length > 0;
 
   return (
@@ -122,15 +122,33 @@ export function CustomerCardDetailPage({
         ) : null}
         {otherPrintings.length > 0 ? (
           <>
-            <h2>Other printings</h2>
-            <div className="option-list">
+            <h2>Other printings ({otherPrintingCount})</h2>
+            <ul aria-label="Other printings" className="option-list printing-list">
               {otherPrintings.map((printing) => (
-                <button className="option" key={printing.scryfallId} onClick={() => onViewDetails(printing.scryfallId)} type="button">
-                  {printing.setCode.toUpperCase()} #{printing.collectorNumber}
-                  {printing.fromPricePhp !== null ? ` - from ${formatPhp(printing.fromPricePhp)}` : ""}
-                </button>
+                <li key={printing.scryfallId}>
+                  <button
+                    className={printing.stockQty > 0 ? "option printing-option" : "option printing-option out"}
+                    onClick={() => onViewDetails(printing.scryfallId)}
+                    type="button"
+                  >
+                    <span>
+                      <strong>{printing.setName}</strong>
+                      <span className="muted"> {printing.setCode.toUpperCase()} #{printing.collectorNumber}</span>
+                    </span>
+                    <span>
+                      {printing.stockQty > 0 && printing.fromPricePhp !== null
+                        ? `from ${formatPhp(printing.fromPricePhp)} · ${printing.stockQty} in stock`
+                        : "Out of stock"}
+                    </span>
+                  </button>
+                </li>
               ))}
-            </div>
+            </ul>
+            {otherPrintingCount > otherPrintings.length ? (
+              <p className="muted">
+                Showing {otherPrintings.length} of {otherPrintingCount} printings: in-stock ones and the newest first.
+              </p>
+            ) : null}
           </>
         ) : null}
       </div>

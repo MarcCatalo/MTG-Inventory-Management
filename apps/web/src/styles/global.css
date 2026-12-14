@@ -2419,3 +2419,26 @@ tbody tr:nth-child(even) {
   font-weight: 800;
   vertical-align: middle;
 }
+
+/* Card page: every printing of the card, in-stock first. */
+.printing-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.printing-option {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.printing-option:hover {
+  border-color: var(--accent);
+}
+
+.printing-option.out {
+  opacity: 0.7;
+}

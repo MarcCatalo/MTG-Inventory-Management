@@ -1,5 +1,6 @@
 import type { Db } from "../db/connection";
 import { NOW_UTC_TEXT } from "../repositories/inventoryRepository";
+import { CATALOG_DETAIL_PRINTINGS } from "@mtg-inventory/shared";
 import type {
   CatalogCardDetail,
   CatalogCardSummary,
@@ -147,7 +148,15 @@ interface SummaryRow {
   top_lot_qty: Numeric | null;
 }
 
-interface SearchRow extends SummaryRow {
+/** Grouped mode adds the card-level (all matching printings) figures. */
+interface GroupFields {
+  printing_count?: Numeric;
+  in_stock_printings?: Numeric;
+  group_qty?: Numeric | null;
+  group_from_price?: Numeric | null;
+}
+
+interface SearchRow extends SummaryRow, GroupFields {
   total: Numeric;
 }
 
@@ -178,14 +187,24 @@ function escapeLike(text: string): string {
   return text.replace(/[\\%_]/g, (ch) => `\\${ch}`);
 }
 
-function toSummary(row: SummaryRow): CatalogCardSummary {
-  const stockQty = Number(row.qty ?? 0);
+function toSummary(row: SummaryRow & GroupFields): CatalogCardSummary {
+  const printingQty = Number(row.qty ?? 0);
+  const printingInStock = printingQty > 0;
+  const grouped = row.printing_count !== undefined;
+  const printingCount = grouped ? Number(row.printing_count) : 1;
+  const inStockPrintingCount = grouped ? Number(row.in_stock_printings ?? 0) : printingInStock ? 1 : 0;
+  // Grouped: copies and "from" price cover every matching printing of the card.
+  const stockQty = grouped ? Number(row.group_qty ?? 0) : printingQty;
   const inStock = stockQty > 0;
-  const optionCount = inStock ? Number(row.options ?? 0) : 0;
-  const conditions = inStock ? (row.conditions ?? []) : [];
-  const finishes = inStock ? (row.finishes ?? []) : [];
-  const languages = inStock ? (row.languages ?? []) : [];
-  const fromPricePhp = inStock && row.from_price !== null ? Number(row.from_price) : null;
+  const groupPrice = grouped ? row.group_from_price : row.from_price;
+  const fromPricePhp = inStock && groupPrice !== null && groupPrice !== undefined ? Number(groupPrice) : null;
+  // Options, chips and the direct-add lot describe the shown printing, and only when it is
+  // the card's one in-stock printing (several printings → the shopper picks on the card page).
+  const singlePrinting = printingInStock && inStockPrintingCount === 1;
+  const optionCount = singlePrinting ? Number(row.options ?? 0) : 0;
+  const conditions = printingInStock ? (row.conditions ?? []) : [];
+  const finishes = printingInStock ? (row.finishes ?? []) : [];
+  const languages = printingInStock ? (row.languages ?? []) : [];
   // A single option means every narrowed lot shares one condition/finish/language.
   // top_lot_* is that group's cheapest lot (ties: most qty, then lowest id), so its
   // price equals fromPricePhp and Add puts exactly the shown lot in the cart.
@@ -216,6 +235,8 @@ function toSummary(row: SummaryRow): CatalogCardSummary {
     finishes,
     languages,
     soleOption,
+    printingCount,
+    inStockPrintingCount,
   };
 }
 
@@ -243,8 +264,35 @@ function stockCtes(lotWhere: string[]): string {
 
 const IN_STOCK_LOTS = ["qty > 0", "NOT is_sold_out"];
 
+/**
+ * Grouped-mode ORDER BY over the card-level `groups`/`page` columns, with an optional
+ * table prefix ("page."). Only these fixed keys ever reach the SQL text.
+ */
+function groupedOrder(sort: CatalogQuery["sort"], prefix = ""): string {
+  const p = prefix;
+  const orders: Record<CatalogQuery["sort"], string> = {
+    newest: `${p}group_newest DESC NULLS LAST, ${p}group_released DESC NULLS LAST`,
+    "name-asc": `${p}name ASC`,
+    "name-desc": `${p}name DESC`,
+    "price-asc": `${p}group_from_price ASC NULLS LAST`,
+    "price-desc": `${p}group_from_price DESC NULLS LAST`,
+    "mv-asc": `${p}mana_value ASC NULLS LAST`,
+    "mv-desc": `${p}mana_value DESC NULLS LAST`,
+    "release-desc": `${p}group_released DESC NULLS LAST`,
+  };
+  return `${orders[sort]}, ${p}name, ${p}rep_id`;
+}
+
+/** Same card, all printings; printings without an oracle id stand alone. */
+const GROUP_KEY = "COALESCE(c.oracle_id, c.scryfall_id)";
+
 /** Builds the shared WITH/FROM/WHERE part of the search; user values only ever go in `params`. */
-function buildSearchFrom(query: CatalogQuery): { sql: (select: string) => string; params: unknown[] } {
+function buildSearchFrom(query: CatalogQuery): {
+  sql: (select: string) => string;
+  ctes: string;
+  from: string;
+  params: unknown[];
+} {
   const params: unknown[] = [];
   const param = (value: unknown, cast = ""): string => {
     params.push(value);
@@ -277,14 +325,14 @@ function buildSearchFrom(query: CatalogQuery): { sql: (select: string) => string
   if (query.format) where.push(`c.legal_formats && ${param(query.format, "::text[]")}`);
   if (query.finish && !query.inStock) where.push(`c.finishes && ${param(query.finish, "::text[]")}`);
 
-  const sql = (select: string) => `
-    ${stockCtes(lotWhere)}
-    SELECT ${select}
+  const ctes = stockCtes(lotWhere);
+  const from = `
     FROM catalog_cards c
     ${join} stock s ON s.scryfall_id = c.scryfall_id
     ${where.length > 0 ? `WHERE ${where.join(" AND ")}` : ""}`;
+  const sql = (select: string) => `${ctes} SELECT ${select} ${from}`;
 
-  return { sql, params };
+  return { sql, ctes, from, params };
 }
 
 export class CatalogRepository {
@@ -292,20 +340,71 @@ export class CatalogRepository {
 
   /** One page of catalog cards joined with their in-stock lots, narrowed by the lot-level filters. */
   async search(query: CatalogQuery): Promise<{ items: CatalogCardSummary[]; total: number }> {
-    const { sql, params } = buildSearchFrom(query);
+    const { sql, ctes, from, params } = buildSearchFrom(query);
     const n = params.length;
-    const rows = await this.db.query<SearchRow>(
-      `${sql(`${SUMMARY_COLUMNS}, COUNT(*) OVER () AS total`)}
-       ORDER BY ${SORTS[query.sort]}, c.name, c.scryfall_id
-       LIMIT $${n + 1}::int OFFSET $${n + 2}::int`,
-      [...params, query.pageSize, (query.page - 1) * query.pageSize],
-    );
+    const paging = `LIMIT $${n + 1}::int OFFSET $${n + 2}::int`;
+    const pagingParams = [...params, query.pageSize, (query.page - 1) * query.pageSize];
+    const grouped = query.printings === "grouped";
+
+    const rows = grouped
+      ? await this.db.transaction(async (tx) => {
+          // Grouping hashes every matching printing (up to ~99k); Supabase's default 4 MB of
+          // work memory makes that spill to disk. Raise it for this transaction only.
+          await tx.query("SET LOCAL work_mem = '32MB'");
+          // Filters pick printings first. Cards are grouped on narrow columns with a hash
+          // (no big sort); each card's representative printing is its cheapest stocked one
+          // (few rows, so cheap to sort) or else its newest release (a plain MAX); full
+          // details are joined only for the page's rows.
+          return tx.query<SearchRow>(
+            `${ctes}, matched AS (
+               SELECT c.scryfall_id, ${GROUP_KEY} AS group_key, c.name, c.mana_value, c.released_at,
+                      s.qty, s.from_price, s.newest
+               ${from}
+             ), groups AS (
+               SELECT group_key, MIN(name) AS name, MIN(mana_value) AS mana_value,
+                      COUNT(*) AS printing_count, COUNT(qty) AS in_stock_printings,
+                      SUM(qty) AS group_qty, MIN(from_price) AS group_from_price,
+                      MAX(newest) AS group_newest, MAX(released_at) AS group_released,
+                      MAX(COALESCE(to_char(released_at, 'YYYY-MM-DD'), '0000-00-00') || '|' || scryfall_id) AS newest_pick
+               FROM matched
+               GROUP BY group_key
+             ), stocked_pick AS (
+               SELECT DISTINCT ON (group_key) group_key, scryfall_id
+               FROM matched
+               WHERE qty IS NOT NULL
+               ORDER BY group_key, from_price, released_at DESC NULLS LAST, scryfall_id
+             ), page AS (
+               SELECT g.*, COALESCE(sp.scryfall_id, split_part(g.newest_pick, '|', 2)) AS rep_id,
+                      COUNT(*) OVER () AS total
+               FROM groups g
+               LEFT JOIN stocked_pick sp ON sp.group_key = g.group_key
+               ORDER BY ${groupedOrder(query.sort)}
+               ${paging}
+             )
+             SELECT ${SUMMARY_COLUMNS}, page.printing_count, page.in_stock_printings,
+                    page.group_qty, page.group_from_price, page.total
+             FROM page
+             JOIN catalog_cards c ON c.scryfall_id = page.rep_id
+             LEFT JOIN stock s ON s.scryfall_id = c.scryfall_id
+             ORDER BY ${groupedOrder(query.sort, "page.")}`,
+            pagingParams,
+          );
+        })
+      : await this.db.query<SearchRow>(
+          `${sql(`${SUMMARY_COLUMNS}, COUNT(*) OVER () AS total`)}
+           ORDER BY ${SORTS[query.sort]}, c.name, c.scryfall_id
+           ${paging}`,
+          pagingParams,
+        );
 
     if (rows[0]) return { items: rows.map(toSummary), total: Number(rows[0].total) };
     if (query.page === 1) return { items: [], total: 0 };
 
     // Past the last page the window count has no row to ride on, so count separately.
-    const counted = await this.db.query<{ total: Numeric }>(sql("COUNT(*) AS total"), params);
+    const counted = await this.db.query<{ total: Numeric }>(
+      sql(grouped ? `COUNT(DISTINCT ${GROUP_KEY}) AS total` : "COUNT(*) AS total"),
+      params,
+    );
     return { items: [], total: Number(counted[0]?.total ?? 0) };
   }
 
@@ -339,19 +438,23 @@ export class CatalogRepository {
       pricePhp: Number(lot.price),
     }));
 
-    const otherPrintings = row.oracle_id
-      ? (
-          await this.db.query<SummaryRow>(
-            `${stockCtes(IN_STOCK_LOTS)}
-             SELECT ${SUMMARY_COLUMNS}
-             FROM catalog_cards c
-             JOIN stock s ON s.scryfall_id = c.scryfall_id
-             WHERE c.oracle_id = $1 AND c.scryfall_id <> $2
-             ORDER BY ${SORTS.newest}, c.name, c.scryfall_id`,
-            [row.oracle_id, scryfallId],
-          )
-        ).map(toSummary)
+    // Every other printing of the card, stocked or not: in stock first (cheapest first),
+    // then newest release. Basic lands have hundreds, so cap the list and report the total.
+    const printingRows = row.oracle_id
+      ? await this.db.query<SummaryRow & { other_count: Numeric }>(
+          `${stockCtes(IN_STOCK_LOTS)}
+           SELECT ${SUMMARY_COLUMNS}, COUNT(*) OVER () AS other_count
+           FROM catalog_cards c
+           LEFT JOIN stock s ON s.scryfall_id = c.scryfall_id
+           WHERE c.oracle_id = $1 AND c.scryfall_id <> $2
+           ORDER BY (s.qty IS NOT NULL) DESC, s.from_price ASC NULLS LAST,
+                    c.released_at DESC NULLS LAST, c.scryfall_id
+           LIMIT $3::int`,
+          [row.oracle_id, scryfallId, CATALOG_DETAIL_PRINTINGS],
+        )
       : [];
+    const otherPrintings = printingRows.map(toSummary);
+    const otherPrintingCount = Number(printingRows[0]?.other_count ?? 0);
 
     return {
       card: {
@@ -365,6 +468,7 @@ export class CatalogRepository {
       },
       options,
       otherPrintings,
+      otherPrintingCount,
     };
   }
 

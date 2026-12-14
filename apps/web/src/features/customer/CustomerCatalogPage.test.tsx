@@ -27,6 +27,8 @@ const base: Omit<CatalogCardSummary, "scryfallId" | "name"> = {
   finishes: ["nonfoil"],
   languages: ["en"],
   soleOption: null,
+  printingCount: 1,
+  inStockPrintingCount: 1,
 };
 
 const solRing: CatalogCardSummary = {
@@ -230,6 +232,44 @@ describe("CustomerCatalogPage", () => {
 
     fireEvent.pointerEnter(pageOne);
     await waitFor(() => expect(catalogUrls()).toContain("/api/catalog?v=7"));
+  });
+
+  it("'Show every printing' switches to per-printing tiles via ?printings=all", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole("article", { name: "Sol Ring" });
+
+    await user.click(screen.getByRole("checkbox", { name: "Show every printing" }));
+    expect(window.location.search).toBe("?printings=all");
+    await waitFor(() => expect(catalogUrls()).toContain("/api/catalog?v=7&printings=all"));
+  });
+
+  it("shows a grouped card's printings and opens the card page from Add", async () => {
+    const grouped: CatalogCardSummary = {
+      ...solRing,
+      scryfallId: "sol-group",
+      name: "Sol Ring Grouped",
+      optionCount: 0,
+      soleOption: null,
+      printingCount: 4,
+      inStockPrintingCount: 3,
+      fromPricePhp: 90,
+    };
+    fetchSpy.mockImplementation(async (url: string) => {
+      if (url === "/api/catalog/meta") return new Response(JSON.stringify(meta));
+      return new Response(JSON.stringify({ items: [grouped, { ...bolt, printingCount: 5, inStockPrintingCount: 0 }], total: 2, page: 1, pageSize: 35, totalPages: 1, version: 7 }));
+    });
+    const user = userEvent.setup();
+    const { onViewDetails, onAddToCart } = renderPage();
+
+    const tile = await screen.findByRole("article", { name: "Sol Ring Grouped" });
+    expect(within(tile).getByText("3 printings in stock")).toBeInTheDocument();
+    expect(within(tile).getByText("from ₱90")).toBeInTheDocument();
+    expect(within(screen.getByRole("article", { name: "Lightning Bolt" })).getByText("Out of stock · 5 printings")).toBeInTheDocument();
+
+    await user.click(within(tile).getByRole("button", { name: "Add Sol Ring Grouped" }));
+    expect(onViewDetails).toHaveBeenCalledWith("sol-group");
+    expect(onAddToCart).not.toHaveBeenCalled();
   });
 
   it("closes the phone filter drawer with Escape", async () => {
