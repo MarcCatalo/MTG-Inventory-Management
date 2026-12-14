@@ -1,12 +1,16 @@
-import { useEffect, useId, useRef } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { CatalogCardSummary } from "@mtg-inventory/shared";
 import { languageBadge, toCartItem, type CartItem } from "./cart";
+import { detailImageUrl, TILE_IMAGE_SIZES, tileImageSrcSet } from "./catalogImages";
 
 type CatalogTileProps = {
   card: CatalogCardSummary;
   eager: boolean;
+  /** First row: ask the browser to fetch these before anything else. */
+  priority?: boolean;
   onOpen: (scryfallId: string) => void;
-  onHover: (scryfallId: string) => void;
+  /** Pointer rested on the tile: prefetch its detail data and detail image. */
+  onHover: (scryfallId: string, detailImage: string | null) => void;
   onAdd: (item: Omit<CartItem, "quantity">) => void;
 };
 
@@ -16,10 +20,16 @@ function formatPeso(value: number): string {
   return `₱${value.toLocaleString("en-US")}`;
 }
 
-export function CatalogTile({ card, eager, onOpen, onHover, onAdd }: CatalogTileProps) {
+export function CatalogTile({ card, eager, priority = false, onOpen, onHover, onAdd }: CatalogTileProps) {
   const titleId = useId();
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const inStock = card.stockQty > 0;
+
+  // A cached image can finish before React attaches onLoad; don't leave it invisible.
+  const imageRef = (node: HTMLImageElement | null) => {
+    if (node?.complete && !loaded) setLoaded(true);
+  };
 
   function clearHover() {
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
@@ -33,12 +43,7 @@ export function CatalogTile({ card, eager, onOpen, onHover, onAdd }: CatalogTile
     else onOpen(card.scryfallId);
   }
 
-  const srcSet = [
-    card.imageSmall ? `${card.imageSmall} 146w` : null,
-    card.imageNormal ? `${card.imageNormal} 488w` : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
+  const srcSet = tileImageSrcSet(card);
   const src = card.imageSmall ?? card.imageNormal;
   const foreign = card.languages.map(languageBadge).find((badge) => badge !== null) ?? null;
 
@@ -48,18 +53,29 @@ export function CatalogTile({ card, eager, onOpen, onHover, onAdd }: CatalogTile
       className={inStock ? "catalog-tile" : "catalog-tile out"}
       onPointerEnter={() => {
         clearHover();
-        hoverTimer.current = setTimeout(() => onHover(card.scryfallId), HOVER_PREFETCH_MS);
+        hoverTimer.current = setTimeout(() => onHover(card.scryfallId, detailImageUrl(card)), HOVER_PREFETCH_MS);
       }}
       onPointerLeave={clearHover}
     >
-      <button className="catalog-tile-image" onClick={() => onOpen(card.scryfallId)} tabIndex={-1} type="button">
+      <button
+        aria-label={`View ${card.name}`}
+        className="catalog-tile-image"
+        onClick={() => onOpen(card.scryfallId)}
+        tabIndex={-1}
+        type="button"
+      >
         {src ? (
           <img
             alt=""
+            className={loaded ? "loaded" : undefined}
             decoding="async"
+            fetchPriority={priority ? "high" : "auto"}
             height={204}
             loading={eager ? "eager" : "lazy"}
-            sizes="(max-width: 600px) 45vw, 230px"
+            onError={() => setLoaded(true)}
+            onLoad={() => setLoaded(true)}
+            ref={imageRef}
+            sizes={TILE_IMAGE_SIZES}
             src={src}
             srcSet={srcSet}
             width={146}

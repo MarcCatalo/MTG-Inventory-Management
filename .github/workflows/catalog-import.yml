@@ -1,0 +1,47 @@
+# Refreshes catalog_cards from Scryfall's bulk data: weekly, and on demand from the
+# Actions tab ("Run workflow"), e.g. the day a new set releases.
+#
+# Setup (once): GitHub repo -> Settings -> Secrets and variables -> Actions ->
+# New repository secret named DATABASE_URL, set to the Supabase *Transaction pooler*
+# connection string (same value as Vercel's DATABASE_URL).
+name: Catalog import
+
+on:
+  schedule:
+    # Mondays 22:30 UTC (06:30 Tuesday PH), after Scryfall's daily bulk refresh.
+    - cron: "30 22 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-import
+  cancel-in-progress: false
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable pnpm (version from package.json)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Import catalog
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add the DATABASE_URL repository secret (Supabase transaction pooler string) first."
+            exit 1
+          fi
+          pnpm --filter @mtg-inventory/api catalog:import

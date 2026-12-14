@@ -1,3 +1,4 @@
+import { notFound } from "../http/httpError";
 import type {
   CreateInventoryLotInput,
   InventoryLot,
@@ -133,7 +134,7 @@ export class InventoryRepository {
     );
 
     if (!row) {
-      throw new Error(`Inventory lot ${id} was not found`);
+      throw notFound(`Inventory lot ${id} was not found`);
     }
 
     return mapInventoryLotRow(row);
@@ -289,7 +290,7 @@ export class InventoryRepository {
     );
 
     if (!row) {
-      throw new Error(`Inventory lot ${input.id} was not found`);
+      throw notFound(`Inventory lot ${input.id} was not found`);
     }
 
     return mapInventoryLotRow(row);

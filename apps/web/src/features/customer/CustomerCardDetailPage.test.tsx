@@ -106,3 +106,34 @@ describe("CustomerCardDetailPage", () => {
     expect(props.onBackToCatalog).toHaveBeenCalled();
   });
 });
+
+describe("CustomerCardDetailPage before its detail arrives", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("draws the card from the already-loaded catalog page while options load", async () => {
+    vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
+      if (String(input) === "/api/catalog/meta") {
+        return Promise.resolve(new Response(JSON.stringify({ version: 1, sets: [], types: [], formats: [], rarities: [] })));
+      }
+      return new Promise<Response>(() => {}); // detail never arrives in this test
+    });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["catalog", "page", 1, ""], {
+      items: [summary],
+      total: 1,
+      page: 1,
+      pageSize: 35,
+      totalPages: 1,
+      version: 1,
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <CustomerCardDetailPage scryfallId="sol-id" onAddToCart={vi.fn()} onBackToCatalog={vi.fn()} onViewDetails={vi.fn()} />
+      </QueryClientProvider>
+    );
+
+    expect(screen.getByRole("heading", { name: "Sol Ring" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Sol Ring card art" })).toHaveAttribute("src", summary.imageNormal);
+    expect(screen.getByText("Loading options and prices…")).toBeInTheDocument();
+  });
+});
