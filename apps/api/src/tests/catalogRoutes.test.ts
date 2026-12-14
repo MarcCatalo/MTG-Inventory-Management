@@ -54,7 +54,7 @@ describe("public catalog routes", () => {
     expect(response.body).toMatchObject({
       total: 1,
       page: 1,
-      pageSize: 60,
+      pageSize: 35,
       totalPages: 1,
       version,
     });
@@ -92,7 +92,7 @@ describe("public catalog routes", () => {
     expect(low.status).toBe(200);
     expect(low.body.page).toBe(1);
     expect(high.status).toBe(200);
-    expect(high.body.page).toBe(200);
+    expect(high.body.page).toBe(343);
 
     for (const query of ["pageSize=500", "sort=bogus", "page=abc"]) {
       const response = await request(app).get(`/api/catalog?${query}`);

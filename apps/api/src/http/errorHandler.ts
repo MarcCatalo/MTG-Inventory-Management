@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
+import { HttpError } from "./httpError";
 
 function clientErrorStatus(error: unknown): number | null {
   if (typeof error !== "object" || error === null) return null;
@@ -15,6 +16,11 @@ function clientErrorStatus(error: unknown): number | null {
 export const errorHandler: ErrorRequestHandler = (error, _request, response, _next) => {
   if (error instanceof ZodError) {
     response.status(400).json({ error: error.issues[0]?.message ?? "Invalid request" });
+    return;
+  }
+  // Expected business-rule failures carry a message written to be shown.
+  if (error instanceof HttpError) {
+    response.status(error.httpStatus).json({ error: error.message });
     return;
   }
   // Body-parser and similar client errors carry a 4xx status; answer with a fixed safe message.

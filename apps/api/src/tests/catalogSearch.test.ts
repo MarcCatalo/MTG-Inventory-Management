@@ -47,7 +47,7 @@ function ids(result: { items: { scryfallId: string }[] }) {
 
 describe("catalogQuerySchema", () => {
   it("applies defaults", () => {
-    expect(q()).toMatchObject({ colorMode: "includes", inStock: true, sort: "newest", page: 1, pageSize: 60 });
+    expect(q()).toMatchObject({ colorMode: "includes", inStock: true, sort: "newest", page: 1, pageSize: 35 });
   });
 
   it("accepts comma lists, arrays and string booleans", () => {
@@ -61,7 +61,7 @@ describe("catalogQuerySchema", () => {
   });
 
   it("clamps page and rejects bad page or pageSize", () => {
-    expect(q({ page: "500" }).page).toBe(200);
+    expect(q({ page: "500" }).page).toBe(343);
     expect(q({ page: "0" }).page).toBe(1);
     expect(catalogQuerySchema.safeParse({ page: "abc" }).success).toBe(false);
     expect(catalogQuerySchema.safeParse({ pageSize: "500" }).success).toBe(false);

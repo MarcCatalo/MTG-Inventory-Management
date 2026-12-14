@@ -35,7 +35,7 @@ export function catalogRoutes(repository: CatalogRepository, db: Db): Router {
       const version = await getCatalogVersion(db);
       const detail = await repository.getDetail(String(request.params.scryfallId));
       if (!detail) {
-        response.status(404).json({ error: "Card not found" });
+        response.status(404).set("Cache-Control", "no-store").json({ error: "Card not found" });
         return;
       }
       setVersionedCache(response, request.query.v, version);

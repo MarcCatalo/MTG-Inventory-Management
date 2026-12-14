@@ -1,3 +1,4 @@
+import { conflict } from "../http/httpError";
 import { calculateRealizedPnlPhp, type CreateSaleInput } from "@mtg-inventory/shared";
 import type { InventoryRepository } from "../repositories/inventoryRepository";
 import type { SalesRepository } from "../repositories/salesRepository";
@@ -17,7 +18,7 @@ export class SalesService {
     for (const item of input.items) {
       const lot = await this.inventoryRepository.getById(item.inventoryLotId);
       if (item.qtySold > lot.qty) {
-        throw new Error(`Cannot sell ${item.qtySold}; only ${lot.qty} available`);
+        throw conflict(`Cannot sell ${item.qtySold}; only ${lot.qty} available`);
       }
 
       const realizedPnlPhp = calculateRealizedPnlPhp(

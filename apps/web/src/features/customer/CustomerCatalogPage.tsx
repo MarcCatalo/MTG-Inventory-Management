@@ -5,7 +5,7 @@ import type { CartItem } from "./cart";
 import { CatalogFilters, type CatalogFilterPatch } from "./CatalogFilters";
 import { CatalogResults, type CatalogView } from "./CatalogResults";
 import { parseCatalogSearch, serializeCatalogQuery } from "./catalogUrlState";
-import { useCatalogMeta, useCatalogPage, usePrefetchCatalogCard } from "./useCatalog";
+import { useCatalogMeta, useCatalogPage, usePrefetchCatalogCard, usePrefetchCatalogPage } from "./useCatalog";
 
 type CustomerCatalogPageProps = {
   onViewDetails: (scryfallId: string) => void;
@@ -43,6 +43,7 @@ export function CustomerCatalogPage({ onViewDetails, onAddToCart }: CustomerCata
   const meta = useCatalogMeta();
   const page = useCatalogPage(query);
   const prefetchCard = usePrefetchCatalogCard();
+  const prefetchPage = usePrefetchCatalogPage(query);
 
   function commit(next: CatalogQuery, mode: "push" | "replace") {
     queryRef.current = next;
@@ -121,6 +122,7 @@ export function CustomerCatalogPage({ onViewDetails, onAddToCart }: CustomerCata
           onHover={prefetchCard}
           onOpen={onViewDetails}
           onPage={(n) => commit({ ...queryRef.current, page: n }, "push")}
+          onPageIntent={prefetchPage}
           onReset={() => {
             setSearchText("");
             commit({ ...DEFAULT_QUERY, sort: queryRef.current.sort }, "push");

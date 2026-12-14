@@ -13,14 +13,28 @@ type CatalogResultsProps = {
   onPage: (page: number) => void;
   onReset: () => void;
   onOpen: (scryfallId: string) => void;
-  onHover: (scryfallId: string) => void;
+  onHover: (scryfallId: string, detailImage: string | null) => void;
+  /** Pointer on or focus into a pager button: prefetch that page. */
+  onPageIntent: (page: number) => void;
   onAdd: (item: Omit<CartItem, "quantity">) => void;
 };
 
-/** Tiles in the first row load eagerly; the rest lazily. */
-const EAGER_TILES = 6;
+/** The first two rows (of 7) load immediately; the first row at high priority; the rest lazily. */
+const EAGER_TILES = 14;
+const PRIORITY_TILES = 7;
 
-export function CatalogResults({ page, view, isUpdating, error, onPage, onReset, onOpen, onHover, onAdd }: CatalogResultsProps) {
+export function CatalogResults({
+  page,
+  view,
+  isUpdating,
+  error,
+  onPage,
+  onPageIntent,
+  onReset,
+  onOpen,
+  onHover,
+  onAdd,
+}: CatalogResultsProps) {
   if (error) {
     return (
       <section className="catalog-results" aria-label="Catalog results">
@@ -63,6 +77,7 @@ export function CatalogResults({ page, view, isUpdating, error, onPage, onReset,
           <CatalogTile
             card={card}
             eager={index < EAGER_TILES}
+            priority={index < PRIORITY_TILES}
             key={card.scryfallId}
             onAdd={onAdd}
             onHover={onHover}
@@ -71,15 +86,39 @@ export function CatalogResults({ page, view, isUpdating, error, onPage, onReset,
         ))}
       </div>
 
-      {page.totalPages > 1 ? <Pager current={page.page} totalPages={page.totalPages} onPage={onPage} /> : null}
+      {page.totalPages > 1 ? (
+        <Pager current={page.page} totalPages={page.totalPages} onPage={onPage} onPageIntent={onPageIntent} />
+      ) : null}
     </section>
   );
 }
 
-function Pager({ current, totalPages, onPage }: { current: number; totalPages: number; onPage: (page: number) => void }) {
+function Pager({
+  current,
+  totalPages,
+  onPage,
+  onPageIntent,
+}: {
+  current: number;
+  totalPages: number;
+  onPage: (page: number) => void;
+  onPageIntent: (page: number) => void;
+}) {
+  const intent = (target: number) => ({
+    onFocus: () => onPageIntent(target),
+    onPointerEnter: () => onPageIntent(target),
+  });
+
   return (
     <nav aria-label="Pages" className="catalog-pager">
-      <button aria-label="Previous page" className="button secondary compact" disabled={current <= 1} onClick={() => onPage(current - 1)} type="button">
+      <button
+        aria-label="Previous page"
+        className="button secondary compact"
+        disabled={current <= 1}
+        onClick={() => onPage(current - 1)}
+        type="button"
+        {...intent(current - 1)}
+      >
         <ChevronLeft size={16} />
       </button>
       {pageNumbers(current, totalPages).map((item, index) =>
@@ -95,12 +134,20 @@ function Pager({ current, totalPages, onPage }: { current: number; totalPages: n
             key={item}
             onClick={() => onPage(item)}
             type="button"
+            {...intent(item)}
           >
             {item}
           </button>
         )
       )}
-      <button aria-label="Next page" className="button secondary compact" disabled={current >= totalPages} onClick={() => onPage(current + 1)} type="button">
+      <button
+        aria-label="Next page"
+        className="button secondary compact"
+        disabled={current >= totalPages}
+        onClick={() => onPage(current + 1)}
+        type="button"
+        {...intent(current + 1)}
+      >
         <ChevronRight size={16} />
       </button>
     </nav>

@@ -1260,10 +1260,16 @@ tbody tr:nth-child(even) {
 .detail-image {
   display: block;
   width: 100%;
+  height: auto;
+  aspect-ratio: 488 / 680;
   border: 1px solid var(--border);
   border-radius: 12px;
-  background: var(--panel);
+  background: var(--panel-strong);
   box-shadow: var(--shadow);
+}
+
+.detail-loading {
+  margin-top: 12px;
 }
 
 .detail-stock {
@@ -2167,6 +2173,7 @@ tbody tr:nth-child(even) {
   gap: 12px;
   min-width: 0;
   transition: opacity 120ms ease;
+  container-type: inline-size;
 }
 
 .catalog-results.updating {
@@ -2186,10 +2193,23 @@ tbody tr:nth-child(even) {
   color: var(--muted);
 }
 
+/* 35 cards per page: 7 x 5 when wide, 5 x 7 on medium widths, 2 across on phones. */
 .catalog-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
+}
+
+@container (min-width: 560px) {
+  .catalog-tiles {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 1060px) {
+  .catalog-tiles {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
 }
 
 .catalog-tile {
@@ -2228,6 +2248,16 @@ tbody tr:nth-child(even) {
   aspect-ratio: 146 / 204;
   border-radius: 6px;
   background: var(--panel-strong);
+}
+
+/* Fade each card in once its image has decoded, over the placeholder colour. */
+.catalog-tile img {
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+.catalog-tile img.loaded {
+  opacity: 1;
 }
 
 .catalog-tile-lang {
@@ -2343,11 +2373,20 @@ tbody tr:nth-child(even) {
     max-height: none;
     border-radius: 0;
     transform: translateX(-100%);
-    transition: transform 220ms var(--ease-out-quart);
+    /* visibility keeps the closed drawer out of the tab order and screen readers;
+       it flips only after the slide-out finishes. */
+    visibility: hidden;
+    transition:
+      transform 220ms var(--ease-out-quart),
+      visibility 0s linear 220ms;
   }
 
   .catalog-filters.open {
     transform: translateX(0);
+    visibility: visible;
+    transition:
+      transform 220ms var(--ease-out-quart),
+      visibility 0s;
   }
 
   .catalog-filters-header {

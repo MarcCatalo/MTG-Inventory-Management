@@ -56,14 +56,14 @@ export interface SaleRecord {
 
 export async function searchCardNames(query: string): Promise<string[]> {
   const response = await apiFetch(`/api/cards/search?q=${encodeURIComponent(query)}`);
-  assertOk(response);
+  await assertOk(response);
   const body = (await response.json()) as { names: string[] };
   return body.names;
 }
 
 export async function fetchCardPrints(name: string): Promise<CardPrint[]> {
   const response = await apiFetch(`/api/cards/prints?name=${encodeURIComponent(name)}`);
-  assertOk(response);
+  await assertOk(response);
   const body = (await response.json()) as { cards: CardPrint[] };
   return body.cards;
 }
@@ -76,7 +76,7 @@ export async function fetchInventoryLots(options?: {
     params.set("includeSoldOut", "true");
   }
   const response = await apiFetch(`/api/inventory${params.size ? `?${params}` : ""}`);
-  assertOk(response);
+  await assertOk(response);
   const body = (await response.json()) as { lots: InventoryLot[] };
   return body.lots;
 }
@@ -90,7 +90,7 @@ export async function updateInventoryLot(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  assertOk(response);
+  await assertOk(response);
   const body = (await response.json()) as { lot: InventoryLot };
   return body.lot;
 }
@@ -101,7 +101,7 @@ export async function applyMultiplierToAllLots(multiplier: number): Promise<numb
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ multiplier }),
   });
-  assertOk(response);
+  await assertOk(response);
   const body = (await response.json()) as { updated: number };
   return body.updated;
 }
@@ -142,7 +142,7 @@ export async function fetchTcgplayerCandidates(
 ): Promise<{ group: TcgplayerGroup | null; products: TcgplayerCandidate[] }> {
   const query = groupId ? `?groupId=${groupId}` : "";
   const response = await apiFetch(`/api/inventory/${lotId}/tcgplayer-candidates${query}`);
-  assertOk(response);
+  await assertOk(response);
   return (await response.json()) as {
     group: TcgplayerGroup | null;
     products: TcgplayerCandidate[];
@@ -152,7 +152,7 @@ export async function fetchTcgplayerCandidates(
 export async function searchTcgplayerGroups(query: string): Promise<TcgplayerGroup[]> {
   const params = new URLSearchParams({ q: query });
   const response = await apiFetch(`/api/tcgplayer/groups?${params.toString()}`);
-  assertOk(response);
+  await assertOk(response);
   return ((await response.json()) as { groups: TcgplayerGroup[] }).groups;
 }
 
@@ -166,19 +166,19 @@ export async function linkTcgplayerProduct(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ groupId, productId }),
   });
-  assertOk(response);
+  await assertOk(response);
   return ((await response.json()) as { lot: InventoryLot }).lot;
 }
 
 export async function fetchPriceHistory(lotId: number): Promise<PriceHistoryEntry[]> {
   const response = await apiFetch(`/api/inventory/${lotId}/price-history`);
-  assertOk(response);
+  await assertOk(response);
   return ((await response.json()) as { entries: PriceHistoryEntry[] }).entries;
 }
 
 export async function deleteInventoryLot(id: number): Promise<void> {
   const response = await apiFetch(`/api/inventory/${id}`, { method: "DELETE" });
-  assertOk(response);
+  await assertOk(response);
 }
 
 export async function refreshInventoryPrices(ids?: number[]): Promise<InventoryLot[]> {
@@ -187,7 +187,7 @@ export async function refreshInventoryPrices(ids?: number[]): Promise<InventoryL
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(ids ? { inventoryLotIds: ids } : {}),
   });
-  assertOk(response);
+  await assertOk(response);
   const body = (await response.json()) as { lots: InventoryLot[] };
   return body.lots;
 }
@@ -198,19 +198,19 @@ export async function createSale(input: CreateSaleInput): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  assertOk(response);
+  await assertOk(response);
 }
 
 export async function fetchSales(): Promise<SaleRecord[]> {
   const response = await apiFetch("/api/sales");
-  assertOk(response);
+  await assertOk(response);
   const body = (await response.json()) as { sales: SaleRecord[] };
   return body.sales;
 }
 
 export async function fetchSettings(): Promise<Settings> {
   const response = await apiFetch("/api/settings");
-  assertOk(response);
+  await assertOk(response);
   return (await response.json()) as Settings;
 }
 
@@ -220,7 +220,7 @@ export async function updateSettings(input: Partial<Settings>): Promise<Settings
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  assertOk(response);
+  await assertOk(response);
   return (await response.json()) as Settings;
 }
 
@@ -232,7 +232,7 @@ export async function createInventoryLot(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(input),
   });
-  assertOk(response);
+  await assertOk(response);
   const body = (await response.json()) as { lot: InventoryLot };
   return body.lot;
 }
@@ -252,8 +252,15 @@ async function apiFetch(input: string, init: RequestInit = {}): Promise<Response
   return response;
 }
 
-function assertOk(response: Response): void {
-  if (!response.ok) {
-    throw new Error(`Request failed with ${response.status}`);
+/** Throws with the server's own message when it sent one (validation, not found, not enough stock). */
+async function assertOk(response: Response): Promise<void> {
+  if (response.ok) return;
+  let message = `Request failed with ${response.status}`;
+  try {
+    const body = (await response.json()) as { error?: unknown };
+    if (typeof body.error === "string" && body.error) message = body.error;
+  } catch {
+    // not JSON; keep the status message
   }
+  throw new Error(message);
 }

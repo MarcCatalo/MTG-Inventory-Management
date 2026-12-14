@@ -60,7 +60,7 @@ let fetchSpy: ReturnType<typeof vi.fn>;
 function pageFor(url: string): CatalogPage {
   const m = /[?&]page=(\d+)/.exec(url);
   const page = m ? Number(m[1]) : 1;
-  return { items: [solRing, goyf, bolt], total: 3, page, pageSize: 60, totalPages: page, version: 7 };
+  return { items: [solRing, goyf, bolt], total: 3, page, pageSize: 35, totalPages: page, version: 7 };
 }
 
 function catalogUrls(): string[] {
@@ -220,6 +220,27 @@ describe("CustomerCatalogPage", () => {
     fireEvent.pointerOver(sol);
     act(() => vi.advanceTimersByTime(100));
     expect(cardUrls()).toEqual(["/api/catalog/cards/sol-id?v=7"]);
+  });
+
+  it("prefetches a page when the pointer reaches its pager button", async () => {
+    window.history.replaceState(null, "", "/customer?page=2");
+    renderPage();
+    const pageOne = await screen.findByRole("button", { name: "Page 1" });
+    expect(catalogUrls()).not.toContain("/api/catalog?v=7");
+
+    fireEvent.pointerEnter(pageOne);
+    await waitFor(() => expect(catalogUrls()).toContain("/api/catalog?v=7"));
+  });
+
+  it("closes the phone filter drawer with Escape", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const toggle = await screen.findByRole("button", { name: "Filters" });
+
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-expanded", "true");
+    await user.keyboard("{Escape}");
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
   });
 
   it("shows an error when catalog meta fails to load", async () => {

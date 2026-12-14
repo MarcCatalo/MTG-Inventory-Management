@@ -13,7 +13,10 @@ export const CATALOG_SORTS = [
   "mv-desc",
   "release-desc",
 ] as const;
-export const CATALOG_MAX_PAGE = 200;
+/** Storefront grid: 7 columns x 5 rows. */
+export const CATALOG_PAGE_SIZE = 35;
+/** Deepest page reachable by paging (~12,000 cards at 35 per page); narrower filters reach the rest. */
+export const CATALOG_MAX_PAGE = 343;
 export const CATALOG_MAX_PAGE_SIZE = 60;
 
 /** Query strings send lists as "U,B" (or repeated keys → arrays); empty entries are dropped. */
@@ -36,6 +39,11 @@ function listOf<T extends z.ZodTypeAny>(item: T) {
       .max(CATALOG_MAX_LIST_VALUES, `A filter accepts at most ${CATALOG_MAX_LIST_VALUES} values`)
       .optional(),
   );
+}
+
+/** "" or null from a query string means "not set", not 0. */
+function blankToUndefined(value: unknown): unknown {
+  return value === "" || value === null ? undefined : value;
 }
 
 function toBoolean(value: unknown): unknown {
@@ -61,8 +69,8 @@ export const catalogQuerySchema = z.object({
   format: listOf(z.string()),
   set: listOf(z.string()),
   type: listOf(z.string()),
-  minPrice: z.coerce.number().min(0).optional(),
-  maxPrice: z.coerce.number().min(0).optional(),
+  minPrice: z.preprocess(blankToUndefined, z.coerce.number().min(0).optional()),
+  maxPrice: z.preprocess(blankToUndefined, z.coerce.number().min(0).optional()),
   inStock: z.preprocess(toBoolean, z.boolean().default(true)),
   sort: z.enum(CATALOG_SORTS).default("newest"),
   page: z.coerce
@@ -70,7 +78,7 @@ export const catalogQuerySchema = z.object({
     .int()
     .default(1)
     .transform((n) => Math.min(CATALOG_MAX_PAGE, Math.max(1, n))),
-  pageSize: z.coerce.number().int().min(1).max(CATALOG_MAX_PAGE_SIZE).default(CATALOG_MAX_PAGE_SIZE),
+  pageSize: z.coerce.number().int().min(1).max(CATALOG_MAX_PAGE_SIZE).default(CATALOG_PAGE_SIZE),
 });
 
 export type CatalogQuery = z.infer<typeof catalogQuerySchema>;
@@ -109,7 +117,7 @@ export interface CatalogPage {
   total: number;
   page: number;
   pageSize: number;
-  /** min(200, ceil(total / pageSize)) */
+  /** min(CATALOG_MAX_PAGE, ceil(total / pageSize)) */
   totalPages: number;
   version: number;
 }

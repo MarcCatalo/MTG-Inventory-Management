@@ -1,4 +1,5 @@
 import { firstRow, type Db } from "../db/connection";
+import { conflict } from "../http/httpError";
 import { NOW_UTC_TEXT } from "./inventoryRepository";
 
 export interface CreateSaleRecordInput {
@@ -162,7 +163,7 @@ export class SalesRepository {
         );
 
         if (updated.length === 0) {
-          throw new Error(
+          throw conflict(
             `Cannot sell ${item.qtySold} of lot ${item.inventoryLotId}; not enough stock`,
           );
         }

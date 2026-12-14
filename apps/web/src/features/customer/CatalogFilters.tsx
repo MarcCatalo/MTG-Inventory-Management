@@ -1,5 +1,5 @@
 import { SlidersHorizontal, X } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { CATALOG_COLORS, CONDITIONS, FOIL_TYPES, type CatalogMeta, type CatalogQuery } from "@mtg-inventory/shared";
 
 export type CatalogFilterPatch = Partial<Omit<CatalogQuery, "page" | "pageSize" | "sort" | "q">>;
@@ -42,6 +42,16 @@ function toggle<T extends string>(list: readonly T[] | undefined, value: T): T[]
 export function CatalogFilters({ query, meta, onChange }: CatalogFiltersProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [setSearch, setSetSearch] = useState("");
+
+  // Escape closes the phone drawer.
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen]);
 
   const sets = meta?.sets ?? [];
   const selectedSets = query.set ?? [];
