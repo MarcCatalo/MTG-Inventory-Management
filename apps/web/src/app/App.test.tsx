@@ -35,6 +35,8 @@ const solRing: CatalogCardSummary = {
   finishes: ["nonfoil"],
   languages: ["en"],
   soleOption: { inventoryLotId: 11, condition: "NM", finish: "nonfoil", language: "en", qty: 2, pricePhp: 150 },
+  printingCount: 1,
+  inStockPrintingCount: 1,
 };
 
 // Serve the public catalog API; everything else behaves as before (unreachable in jsdom).

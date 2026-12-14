@@ -93,7 +93,9 @@ describe("toCartItem", () => {
     conditions: ["LP"],
     finishes: ["foil"],
     languages: ["ja"],
-    soleOption: option
+    soleOption: option,
+    printingCount: 1,
+    inStockPrintingCount: 1
   };
 
   it("builds a lot-keyed cart item from a catalog card and option", () => {

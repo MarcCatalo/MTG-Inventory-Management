@@ -25,6 +25,8 @@ export function CatalogTile({ card, eager, priority = false, onOpen, onHover, on
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loaded, setLoaded] = useState(false);
   const inStock = card.stockQty > 0;
+  // Grouped tile covering several stocked printings: the shopper picks one on the card page.
+  const severalPrintings = card.inStockPrintingCount > 1;
 
   // A cached image can finish before React attaches onLoad; don't leave it invisible.
   const imageRef = (node: HTMLImageElement | null) => {
@@ -94,13 +96,17 @@ export function CatalogTile({ card, eager, priority = false, onOpen, onHover, on
       {inStock ? (
         <>
           <span className="catalog-tile-option">
-            {card.soleOption ? `${card.soleOption.condition} · ${card.soleOption.finish}` : `${card.optionCount} options`}
+            {severalPrintings
+              ? `${card.inStockPrintingCount} printings in stock`
+              : card.soleOption
+                ? `${card.soleOption.condition} · ${card.soleOption.finish}`
+                : `${card.optionCount} options`}
           </span>
           <div className="catalog-tile-footer">
             <strong>
               {card.fromPricePhp === null
                 ? null
-                : card.optionCount > 1
+                : severalPrintings || card.optionCount > 1
                   ? `from ${formatPeso(card.fromPricePhp)}`
                   : formatPeso(card.fromPricePhp)}
             </strong>
@@ -110,7 +116,9 @@ export function CatalogTile({ card, eager, priority = false, onOpen, onHover, on
           </div>
         </>
       ) : (
-        <span className="catalog-tile-out">Out of stock</span>
+        <span className="catalog-tile-out">
+          {card.printingCount > 1 ? `Out of stock · ${card.printingCount} printings` : "Out of stock"}
+        </span>
       )}
     </article>
   );

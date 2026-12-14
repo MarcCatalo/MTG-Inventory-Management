@@ -3,6 +3,7 @@ import { CONDITIONS, FOIL_TYPES } from "./constants";
 
 export const CATALOG_COLORS = ["W", "U", "B", "R", "G"] as const;
 export const CATALOG_COLOR_MODES = ["includes", "atmost", "exactly"] as const;
+export const CATALOG_PRINTING_MODES = ["grouped", "all"] as const;
 export const CATALOG_SORTS = [
   "newest",
   "name-asc",
@@ -15,6 +16,8 @@ export const CATALOG_SORTS = [
 ] as const;
 /** Storefront grid: 7 columns x 5 rows. */
 export const CATALOG_PAGE_SIZE = 35;
+/** Most other printings listed on a card page. */
+export const CATALOG_DETAIL_PRINTINGS = 100;
 /** Deepest page reachable by paging (~12,000 cards at 35 per page); narrower filters reach the rest. */
 export const CATALOG_MAX_PAGE = 343;
 export const CATALOG_MAX_PAGE_SIZE = 60;
@@ -72,6 +75,8 @@ export const catalogQuerySchema = z.object({
   minPrice: z.preprocess(blankToUndefined, z.coerce.number().min(0).optional()),
   maxPrice: z.preprocess(blankToUndefined, z.coerce.number().min(0).optional()),
   inStock: z.preprocess(toBoolean, z.boolean().default(true)),
+  /** grouped: one tile per card (all its printings); all: one tile per printing. */
+  printings: z.enum(CATALOG_PRINTING_MODES).default("grouped"),
   sort: z.enum(CATALOG_SORTS).default("newest"),
   page: z.coerce
     .number()
@@ -110,6 +115,13 @@ export interface CatalogCardSummary {
   languages: string[];
   /** Set only when optionCount is 1: the matching lot with the most qty. */
   soleOption: CatalogLotOption | null;
+  /**
+   * Grouped mode: matching printings of this card (the tile shows the representative one,
+   * and stockQty/fromPricePhp cover all of them). Always 1 in "all printings" mode.
+   */
+  printingCount: number;
+  /** How many of those printings have stock. */
+  inStockPrintingCount: number;
 }
 
 export interface CatalogPage {
@@ -134,8 +146,13 @@ export interface CatalogCardDetail {
   };
   /** One entry per in-stock lot, cheapest first. */
   options: CatalogLotOption[];
-  /** In-stock printings sharing this card's oracle id, excluding this one. */
+  /**
+   * Every other printing of this card (same oracle id), in stock or not: in-stock first by
+   * price, then newest release. At most CATALOG_DETAIL_PRINTINGS entries.
+   */
   otherPrintings: CatalogCardSummary[];
+  /** How many other printings exist in total (may exceed otherPrintings.length). */
+  otherPrintingCount: number;
   version: number;
 }
 

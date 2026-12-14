@@ -65,10 +65,12 @@ describe("CatalogRepository.getDetail", () => {
     expect(await repo.getDetail("nope")).toBeNull();
   });
 
-  it("lists other in-stock printings with the same oracle id", async () => {
+  it("lists every other printing with the same oracle id, in-stock first", async () => {
     const { repo } = await seed();
     const detail = await repo.getDetail("a1");
-    expect(detail?.otherPrintings.map((p) => p.scryfallId)).toEqual(["a2"]);
+    expect(detail?.otherPrintings.map((p) => p.scryfallId)).toEqual(["a2", "a3"]);
+    expect(detail?.otherPrintingCount).toBe(2);
+    expect(detail?.otherPrintings[1]).toMatchObject({ stockQty: 0, fromPricePhp: null });
     expect(detail?.otherPrintings[0]).toMatchObject({ stockQty: 1, fromPricePhp: 40 });
   });
 
