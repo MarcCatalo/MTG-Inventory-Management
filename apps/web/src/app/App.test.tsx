@@ -102,7 +102,7 @@ describe("App shell", () => {
 
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: "Mana Hub" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Riftgate" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Catalog" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cart" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Inventory" })).not.toBeInTheDocument();
@@ -125,7 +125,7 @@ describe("App shell", () => {
     await user.click(screen.getByRole("button", { name: "Continue browsing" }));
 
     expect(screen.queryByRole("dialog", { name: "Successfully added to cart" })).not.toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Mana Hub" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Riftgate" })).toBeInTheDocument();
     expect(window.location.pathname).toBe("/customer");
   });
 
@@ -197,7 +197,7 @@ describe("admin sign-in", () => {
     window.history.pushState(null, "", "/customer");
     render(<App />);
 
-    expect(screen.getByRole("heading", { name: "Mana Hub" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Riftgate" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Sign in" })).not.toBeInTheDocument();
   });
 

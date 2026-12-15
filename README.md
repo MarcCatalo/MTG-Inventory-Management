@@ -1,4 +1,4 @@
-# MTG Inventory Manager
+# Riftgate
 
 A browser app for managing Magic: The Gathering singles inventory, TCGplayer listed-median pricing per print, PHP catalog prices, sales, and profit/loss.
 
