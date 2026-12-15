@@ -23,9 +23,9 @@ export function LoginPage({ onBrowseStore }: { onBrowseStore: () => void }) {
     <div className="login-shell">
       <section aria-labelledby="login-title" className="panel login-card">
         <div className="brand">
-          <div className="brand-mark">M</div>
+          <div className="brand-mark">R</div>
           <div>
-            <strong>MTG Inventory</strong>
+            <strong>Riftgate Vault</strong>
             <span>Admin console</span>
           </div>
         </div>

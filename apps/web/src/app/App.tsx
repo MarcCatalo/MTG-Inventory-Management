@@ -192,7 +192,7 @@ function AppContent() {
     selectedCustomerListingId && page === "Customer Catalog"
       ? "Card Details"
       : page === "Customer Catalog"
-        ? "Mana Hub"
+        ? "Riftgate"
         : page;
   const pages = portal === "customer" ? customerPages : adminPages;
 
@@ -208,9 +208,9 @@ function AppContent() {
     <div className="app-shell">
       <aside className="sidebar" aria-label="Primary">
         <div className="brand">
-          <div className="brand-mark">{portal === "customer" ? "C" : "M"}</div>
+          <div className="brand-mark">R</div>
           <div>
-            <strong>{portal === "customer" ? "Mana Hub" : "MTG Inventory"}</strong>
+            <strong>{portal === "customer" ? "Riftgate" : "Riftgate Vault"}</strong>
             <span>{portal === "customer" ? "Customer storefront" : "Admin console"}</span>
           </div>
         </div>
