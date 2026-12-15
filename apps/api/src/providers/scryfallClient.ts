@@ -1,4 +1,5 @@
 
+import type { ScryfallSet } from "../catalog/newSets";
 import type { ScryfallBulkCard } from "../catalog/scryfallBulk";
 
 const SCRYFALL_BASE_URL = "https://api.scryfall.com";
@@ -93,6 +94,11 @@ export class ScryfallClient {
   /** Raw Scryfall card object, as stored in the bulk catalog. */
   async getBulkCard(scryfallId: string): Promise<ScryfallBulkCard> {
     return this.request<ScryfallBulkCard>(`/cards/${scryfallId}`);
+  }
+
+  /** Every set Scryfall knows (one request; `/sets` is not paginated). */
+  async getSets(): Promise<ScryfallSet[]> {
+    return (await this.request<ScryfallListApiResponse<ScryfallSet>>("/sets")).data;
   }
 
   /** Scryfall serves bulk data as gzipped JSON lines (`jsonl_download_uri`). */
