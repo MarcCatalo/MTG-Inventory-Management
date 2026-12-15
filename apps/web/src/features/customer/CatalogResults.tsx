@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, RotateCcw } from "lucide-react";
-import { CATALOG_MAX_PAGE, type CatalogPage } from "@mtg-inventory/shared";
+import { CATALOG_MAX_PAGE, type CatalogCardSummary, type CatalogPage } from "@mtg-inventory/shared";
 import type { CartItem } from "./cart";
 import { CatalogTile } from "./CatalogTile";
 
@@ -17,6 +17,7 @@ type CatalogResultsProps = {
   /** Pointer on or focus into a pager button: prefetch that page. */
   onPageIntent: (page: number) => void;
   onAdd: (item: Omit<CartItem, "quantity">) => void;
+  onChooseOptions: (card: CatalogCardSummary) => void;
 };
 
 /** The first two rows (of 7) load immediately; the first row at high priority; the rest lazily. */
@@ -34,6 +35,7 @@ export function CatalogResults({
   onOpen,
   onHover,
   onAdd,
+  onChooseOptions,
 }: CatalogResultsProps) {
   if (error) {
     return (
@@ -80,6 +82,7 @@ export function CatalogResults({
             priority={index < PRIORITY_TILES}
             key={card.scryfallId}
             onAdd={onAdd}
+            onChooseOptions={onChooseOptions}
             onHover={onHover}
             onOpen={onOpen}
           />

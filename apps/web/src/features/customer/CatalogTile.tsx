@@ -12,6 +12,8 @@ type CatalogTileProps = {
   /** Pointer rested on the tile: prefetch its detail data and detail image. */
   onHover: (scryfallId: string, detailImage: string | null) => void;
   onAdd: (item: Omit<CartItem, "quantity">) => void;
+  /** One stocked printing with several conditions/finishes: let the shopper pick in a dialog. */
+  onChooseOptions: (card: CatalogCardSummary) => void;
 };
 
 const HOVER_PREFETCH_MS = 100;
@@ -20,7 +22,7 @@ function formatPeso(value: number): string {
   return `₱${value.toLocaleString("en-US")}`;
 }
 
-export function CatalogTile({ card, eager, priority = false, onOpen, onHover, onAdd }: CatalogTileProps) {
+export function CatalogTile({ card, eager, priority = false, onOpen, onHover, onAdd, onChooseOptions }: CatalogTileProps) {
   const titleId = useId();
   const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -42,7 +44,8 @@ export function CatalogTile({ card, eager, priority = false, onOpen, onHover, on
 
   function handleAdd() {
     if (card.soleOption) onAdd(toCartItem(card, card.soleOption));
-    else onOpen(card.scryfallId);
+    else if (severalPrintings) onOpen(card.scryfallId);
+    else onChooseOptions(card);
   }
 
   const srcSet = tileImageSrcSet(card);

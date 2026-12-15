@@ -2442,3 +2442,144 @@ tbody tr:nth-child(even) {
 .printing-option.out {
   opacity: 0.7;
 }
+
+/* Card page: printings as compact catalog-style tiles (4 across, 3 on medium, 2 on phones). */
+.printing-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+}
+
+.printing-tile {
+  display: grid;
+  gap: 4px;
+  width: 100%;
+  height: 100%;
+  align-content: start;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
+  text-align: left;
+  transition: border-color 140ms ease, transform 140ms ease;
+}
+
+.printing-tile:hover,
+.printing-tile:focus-visible {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.printing-tile img,
+.printing-tile-noimage {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 146 / 204;
+  border-radius: 5px;
+  background: var(--panel-strong);
+}
+
+.printing-tile-set {
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 1.25;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.printing-tile-meta,
+.printing-tile-price span {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.printing-tile-price {
+  display: grid;
+  gap: 2px;
+}
+
+.printing-tile-price strong {
+  color: var(--accent-strong);
+  font-size: 13px;
+}
+
+.printing-tile.out {
+  opacity: 0.55;
+}
+
+.printing-tile.out:hover,
+.printing-tile.out:focus-visible {
+  opacity: 0.85;
+}
+
+/* Add-to-cart dialog: pick condition/finish of one printing. */
+.add-to-cart-modal {
+  width: min(560px, 100%);
+}
+
+.add-to-cart-modal:focus {
+  outline: none;
+}
+
+.add-to-cart-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.add-to-cart-header h2 {
+  margin: 2px 0 14px;
+  font-size: 18px;
+}
+
+.add-to-cart-body {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  align-items: start;
+  gap: 14px;
+}
+
+.add-to-cart-image {
+  width: 96px;
+  height: auto;
+  border-radius: 6px;
+}
+
+.add-to-cart-actions {
+  justify-content: flex-end;
+  margin-top: 16px;
+}
+
+.add-to-cart-body .option-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+@media (max-width: 1080px) {
+  .printing-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .printing-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .add-to-cart-body {
+    grid-template-columns: 1fr;
+  }
+
+  .add-to-cart-image {
+    display: none;
+  }
+}

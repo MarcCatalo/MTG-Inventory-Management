@@ -1,6 +1,7 @@
 import { Grid2X2, List, Search } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { CATALOG_SORTS, catalogQuerySchema, type CatalogQuery } from "@mtg-inventory/shared";
+import { CATALOG_SORTS, catalogQuerySchema, type CatalogCardSummary, type CatalogQuery } from "@mtg-inventory/shared";
+import { AddToCartModal } from "./AddToCartModal";
 import type { CartItem } from "./cart";
 import { CatalogFilters, type CatalogFilterPatch } from "./CatalogFilters";
 import { CatalogResults, type CatalogView } from "./CatalogResults";
@@ -37,6 +38,7 @@ export function CustomerCatalogPage({ onViewDetails, onAddToCart }: CustomerCata
   const [query, setQuery] = useState<CatalogQuery>(() => parseCatalogSearch(window.location.search));
   const [searchText, setSearchText] = useState(query.q ?? "");
   const [view, setView] = useState<CatalogView>("grid");
+  const [choosing, setChoosing] = useState<CatalogCardSummary | null>(null);
   // Latest committed query, read by the debounced search without re-arming its timer.
   const queryRef = useRef(query);
 
@@ -127,6 +129,7 @@ export function CustomerCatalogPage({ onViewDetails, onAddToCart }: CustomerCata
           error={meta.isError || page.isError}
           isUpdating={page.isPlaceholderData}
           onAdd={onAddToCart}
+          onChooseOptions={setChoosing}
           onHover={prefetchCard}
           onOpen={onViewDetails}
           onPage={(n) => commit({ ...queryRef.current, page: n }, "push")}
@@ -139,6 +142,7 @@ export function CustomerCatalogPage({ onViewDetails, onAddToCart }: CustomerCata
           view={view}
         />
       </div>
+      {choosing ? <AddToCartModal onAdd={onAddToCart} onClose={() => setChoosing(null)} printing={choosing} /> : null}
     </section>
   );
 }
