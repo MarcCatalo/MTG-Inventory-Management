@@ -1,8 +1,11 @@
-import { ArrowLeft, ShoppingCart } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { useState } from "react";
 import type { CatalogCardSummary } from "@mtg-inventory/shared";
+import { AddToCartModal } from "./AddToCartModal";
 import type { CartItem } from "./cart";
-import { formatPhp, languageBadge, toCartItem } from "./cart";
+import { formatPhp } from "./cart";
 import { detailImageUrl } from "./catalogImages";
+import { PrintingTile } from "./PrintingTile";
 import { useCachedCardSummary, useCatalogCard } from "./useCatalog";
 
 /** The detail image shows at most ~360px wide; "large" (672px) is only worth it on dense screens. */
@@ -23,6 +26,7 @@ export function CustomerCardDetailPage({
 }: CustomerCardDetailPageProps) {
   const query = useCatalogCard(scryfallId);
   const cachedSummary = useCachedCardSummary(scryfallId);
+  const [choosing, setChoosing] = useState<CatalogCardSummary | null>(null);
 
   if (query.isError) {
     return (
@@ -65,6 +69,11 @@ export function CustomerCardDetailPage({
 
   const { card, options, otherPrintings, otherPrintingCount } = query.data;
   const inStock = options.length > 0;
+  // In-stock printings (this one first) are bought from a dialog; the rest link to their own page.
+  const stockedOthers = otherPrintings.filter((printing) => printing.stockQty > 0);
+  const available = inStock ? [card, ...stockedOthers] : stockedOthers;
+  const unstocked = otherPrintings.filter((printing) => printing.stockQty === 0);
+  const unstockedTotal = otherPrintingCount - stockedOthers.length;
 
   return (
     <section className="detail-layout page-motion">
@@ -91,67 +100,37 @@ export function CustomerCardDetailPage({
           {card.typeLine ? <div><dt>Type</dt><dd>{card.typeLine}</dd></div> : null}
           {card.manaValue !== null ? <div><dt>Mana value</dt><dd>{card.manaValue}</dd></div> : null}
         </dl>
-        {inStock ? (
+        {available.length > 0 ? (
           <>
             <h2>Available options</h2>
-            <ul className="option-list">
-              {options.map((option) => {
-                const badge = languageBadge(option.language);
-                return (
-                  <li className="option stock-option" key={option.inventoryLotId}>
-                    <div>
-                      <strong>{option.condition} · {option.finish}</strong>
-                      <span>{option.qty} available</span>
-                    </div>
-                    {badge ? <span className="lang-badge">{badge}</span> : null}
-                    <strong>{formatPhp(option.pricePhp)}</strong>
-                    <button
-                      className="button"
-                      aria-label={`Add ${option.condition} ${option.finish}${badge ? ` ${badge}` : ""} to cart`}
-                      onClick={() => onAddToCart(toCartItem(card, option))}
-                      type="button"
-                    >
-                      <ShoppingCart size={16} />
-                      Add
-                    </button>
-                  </li>
-                );
-              })}
+            <ul aria-label="Available options" className="printing-grid">
+              {available.map((printing) => (
+                <PrintingTile key={printing.scryfallId} onSelect={setChoosing} printing={printing} />
+              ))}
             </ul>
           </>
         ) : null}
-        {otherPrintings.length > 0 ? (
+        {unstocked.length > 0 ? (
           <>
-            <h2>Other printings ({otherPrintingCount})</h2>
-            <ul aria-label="Other printings" className="option-list printing-list">
-              {otherPrintings.map((printing) => (
-                <li key={printing.scryfallId}>
-                  <button
-                    className={printing.stockQty > 0 ? "option printing-option" : "option printing-option out"}
-                    onClick={() => onViewDetails(printing.scryfallId)}
-                    type="button"
-                  >
-                    <span>
-                      <strong>{printing.setName}</strong>
-                      <span className="muted"> {printing.setCode.toUpperCase()} #{printing.collectorNumber}</span>
-                    </span>
-                    <span>
-                      {printing.stockQty > 0 && printing.fromPricePhp !== null
-                        ? `from ${formatPhp(printing.fromPricePhp)} · ${printing.stockQty} in stock`
-                        : "Out of stock"}
-                    </span>
-                  </button>
-                </li>
+            <h2>Other printings ({unstockedTotal})</h2>
+            <ul aria-label="Other printings" className="printing-grid">
+              {unstocked.map((printing) => (
+                <PrintingTile
+                  key={printing.scryfallId}
+                  onSelect={(selected) => onViewDetails(selected.scryfallId)}
+                  printing={printing}
+                />
               ))}
             </ul>
-            {otherPrintingCount > otherPrintings.length ? (
+            {unstockedTotal > unstocked.length ? (
               <p className="muted">
-                Showing {otherPrintings.length} of {otherPrintingCount} printings: in-stock ones and the newest first.
+                Showing {unstocked.length} of {unstockedTotal} printings, newest first.
               </p>
             ) : null}
           </>
         ) : null}
       </div>
+      {choosing ? <AddToCartModal onAdd={onAddToCart} onClose={() => setChoosing(null)} printing={choosing} /> : null}
     </section>
   );
 }

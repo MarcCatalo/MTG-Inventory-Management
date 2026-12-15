@@ -119,6 +119,8 @@ describe("App shell", () => {
     await user.click(within(tile).getByRole("button", { name: "Sol Ring" }));
     expect(window.location.pathname).toBe("/customer/cards/sol-id");
     expect(await screen.findByRole("heading", { name: "Card Details" })).toBeInTheDocument();
+    const available = await screen.findByRole("list", { name: "Available options" });
+    await user.click(within(available).getAllByRole("button")[0]!);
     await user.click(await screen.findByRole("button", { name: /Add LP foil JP to cart/ }));
 
     expect(screen.getByRole("dialog", { name: "Successfully added to cart" })).toBeInTheDocument();

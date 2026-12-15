@@ -44,13 +44,23 @@ const detail: CatalogCardDetail = {
   version: 1,
 };
 
-function serve(body: CatalogCardDetail) {
+const otherDetail: CatalogCardDetail = {
+  ...detail,
+  card: { ...detail.card, ...detail.otherPrintings[0]! },
+  options: [{ inventoryLotId: 30, condition: "MP", finish: "nonfoil", language: "en", qty: 1, pricePhp: 90 }],
+  otherPrintings: [],
+  otherPrintingCount: 0,
+};
+
+function serve(body: CatalogCardDetail, others: Record<string, CatalogCardDetail> = { "other-id": otherDetail }) {
   vi.stubGlobal("fetch", (input: RequestInfo | URL) => {
     const url = String(input);
     if (url === "/api/catalog/meta") {
       return Promise.resolve(new Response(JSON.stringify({ version: 1, sets: [], types: [], formats: [], rarities: [] })));
     }
     if (url.startsWith("/api/catalog/cards/sol-id")) return Promise.resolve(new Response(JSON.stringify(body)));
+    const other = Object.entries(others).find(([id]) => url.startsWith(`/api/catalog/cards/${id}`));
+    if (other) return Promise.resolve(new Response(JSON.stringify(other[1])));
     return Promise.resolve(new Response(JSON.stringify({ error: "not found" }), { status: 404 }));
   });
 }
@@ -69,18 +79,52 @@ describe("CustomerCardDetailPage", () => {
   beforeEach(() => serve(detail));
   afterEach(() => vi.unstubAllGlobals());
 
-  it("lists every option with a JP badge for ja and adds that lot to the cart", async () => {
+  it("shows in-stock printings as tiles and adds the chosen condition from the dialog", async () => {
     const user = userEvent.setup();
     const props = renderPage();
 
-    const rows = await screen.findAllByRole("listitem");
-    const ja = rows.find((row) => within(row).queryByText("JP"));
-    expect(ja).toBeDefined();
-    expect(within(ja!).getByText("₱1,000")).toBeInTheDocument();
-    expect(within(rows.find((row) => !within(row).queryByText("JP"))!).queryByText("JP")).not.toBeInTheDocument();
+    const available = await screen.findByRole("list", { name: "Available options" });
+    const tiles = within(available).getAllByRole("button");
+    expect(tiles.map((tile) => tile.getAttribute("aria-label"))).toEqual([
+      "Commander Masters CMM #400, from ₱150, 5 in stock",
+      "Commander 2021 C21 #263, from ₱150, 5 in stock",
+    ]);
 
-    await user.click(within(ja!).getByRole("button", { name: /Add/ }));
+    await user.click(tiles[0]!);
+    const dialog = screen.getByRole("dialog", { name: /Sol Ring/ });
+    const ja = within(dialog).getAllByRole("listitem").find((row) => within(row).queryByText("JP"));
+    expect(within(ja!).getByText("₱1,000")).toBeInTheDocument();
+    expect(within(ja!).getByText("3 left")).toBeInTheDocument();
+    expect(within(dialog).getByText("2 left")).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Add LP foil JP to cart" }));
     expect(props.onAddToCart).toHaveBeenCalledWith(expect.objectContaining({ id: "lot-7", language: "ja", pricePhp: 1000 }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("loads another in-stock printing's conditions into the dialog, and Cancel closes it", async () => {
+    const user = userEvent.setup();
+    const props = renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /^Commander 2021 C21/ }));
+    const dialog = screen.getByRole("dialog", { name: /C21 #263/ });
+    expect(await within(dialog).findByText("₱90")).toBeInTheDocument();
+    expect(within(dialog).queryByText("₱1,000")).not.toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(props.onAddToCart).not.toHaveBeenCalled();
+    expect(props.onViewDetails).not.toHaveBeenCalled();
+  });
+
+  it("closes the dialog with Escape", async () => {
+    const user = userEvent.setup();
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: /^Commander Masters CMM/ }));
+    expect(screen.getByRole("dialog")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows card info without price or Add when out of stock", async () => {
@@ -93,15 +137,7 @@ describe("CustomerCardDetailPage", () => {
     expect(screen.queryByRole("button", { name: /Add/ })).not.toBeInTheDocument();
   });
 
-  it("links to other in-stock printings", async () => {
-    const user = userEvent.setup();
-    const props = renderPage();
-
-    await user.click(await screen.findByRole("button", { name: /c21/i }));
-    expect(props.onViewDetails).toHaveBeenCalledWith("other-id");
-  });
-
-  it("lists out-of-stock printings too, with the total and a note when the list is capped", async () => {
+  it("shows out-of-stock printings as dimmed tiles that open their own page, with the total", async () => {
     serve({
       ...detail,
       otherPrintings: [
@@ -110,12 +146,18 @@ describe("CustomerCardDetailPage", () => {
       ],
       otherPrintingCount: 140,
     });
-    renderPage();
+    const user = userEvent.setup();
+    const props = renderPage();
 
     const list = await screen.findByRole("list", { name: "Other printings" });
-    expect(within(list).getByRole("button", { name: /Secret Lair.*Out of stock/ })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Other printings (140)" })).toBeInTheDocument();
-    expect(screen.getByText(/Showing 2 of 140 printings/)).toBeInTheDocument();
+    const sld = within(list).getByRole("button", { name: "Secret Lair SLD #9, out of stock" });
+    expect(sld).toHaveClass("out");
+    expect(screen.getByRole("heading", { name: "Other printings (139)" })).toBeInTheDocument();
+    expect(screen.getByText(/Showing 1 of 139 printings/)).toBeInTheDocument();
+
+    await user.click(sld);
+    expect(props.onViewDetails).toHaveBeenCalledWith("sld-id");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
   it("shows not-found when the card cannot be loaded", async () => {

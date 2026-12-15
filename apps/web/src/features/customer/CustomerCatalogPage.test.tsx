@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CatalogCardSummary, CatalogMeta, CatalogPage } from "@mtg-inventory/shared";
+import type { CatalogCardDetail, CatalogCardSummary, CatalogMeta, CatalogPage } from "@mtg-inventory/shared";
 import { CustomerCatalogPage } from "./CustomerCatalogPage";
 
 const meta: CatalogMeta = {
@@ -115,7 +115,22 @@ describe("CustomerCatalogPage", () => {
     expect(screen.getByText("1–3 of 3")).toBeInTheDocument();
   });
 
-  it("adds a sole-option card directly and sends multi-option cards to the detail page", async () => {
+  it("adds a sole-option card directly and asks which condition for a multi-option card", async () => {
+    const goyfDetail: CatalogCardDetail = {
+      card: { ...goyf, typeLine: null, manaValue: null, colorIdentity: [], legalFormats: [], imageLarge: null, releasedAt: null },
+      options: [
+        { inventoryLotId: 21, condition: "NM", finish: "nonfoil", language: "en", qty: 1, pricePhp: 1200 },
+        { inventoryLotId: 22, condition: "LP", finish: "nonfoil", language: "ja", qty: 4, pricePhp: 900 },
+      ],
+      otherPrintings: [],
+      otherPrintingCount: 0,
+      version: 7,
+    };
+    fetchSpy.mockImplementation(async (url: string) => {
+      if (url === "/api/catalog/meta") return new Response(JSON.stringify(meta));
+      if (url.startsWith("/api/catalog/cards/goyf-id")) return new Response(JSON.stringify(goyfDetail));
+      return new Response(JSON.stringify(pageFor(url)));
+    });
     const user = userEvent.setup();
     const { onAddToCart, onViewDetails } = renderPage();
 
@@ -125,8 +140,12 @@ describe("CustomerCatalogPage", () => {
 
     const goyfTile = screen.getByRole("article", { name: "Tarmogoyf" });
     await user.click(within(goyfTile).getByRole("button", { name: "Add Tarmogoyf" }));
-    expect(onViewDetails).toHaveBeenCalledWith("goyf-id");
-    expect(onAddToCart).toHaveBeenCalledTimes(1);
+    const dialog = await screen.findByRole("dialog", { name: /Tarmogoyf/ });
+    expect(await within(dialog).findByText("4 left")).toBeInTheDocument();
+    await user.click(within(dialog).getByRole("button", { name: "Add LP nonfoil JP to cart" }));
+    expect(onAddToCart).toHaveBeenLastCalledWith(expect.objectContaining({ id: "lot-22", pricePhp: 900 }));
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(onViewDetails).not.toHaveBeenCalled();
   });
 
   it("clicking the Blue pip pushes ?colors=U and requests that page", async () => {
