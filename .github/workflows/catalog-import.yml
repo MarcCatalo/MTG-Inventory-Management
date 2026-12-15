@@ -1,5 +1,6 @@
-# Refreshes catalog_cards from Scryfall's bulk data: weekly, and on demand from the
-# Actions tab ("Run workflow"), e.g. the day a new set releases.
+# Refreshes catalog_cards from Scryfall's bulk data. Nightly at 12am PH time, the job
+# first checks Scryfall's set list and only imports when a new set has released.
+# "Run workflow" on the Actions tab always runs the full import.
 #
 # Setup (once): GitHub repo -> Settings -> Secrets and variables -> Actions ->
 # New repository secret named DATABASE_URL, set to the Supabase *Transaction pooler*
@@ -8,8 +9,8 @@ name: Catalog import
 
 on:
   schedule:
-    # Mondays 22:30 UTC (06:30 Tuesday PH), after Scryfall's daily bulk refresh.
-    - cron: "30 22 * * 1"
+    # 16:07 UTC = 00:07 PH time. Off the top of the hour, when GitHub delays scheduled runs most.
+    - cron: "7 16 * * *"
   workflow_dispatch:
 
 permissions:
@@ -44,4 +45,8 @@ jobs:
             echo "::error::Add the DATABASE_URL repository secret (Supabase transaction pooler string) first."
             exit 1
           fi
-          pnpm --filter @mtg-inventory/api catalog:import
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            pnpm --filter @mtg-inventory/api catalog:import --if-new-sets
+          else
+            pnpm --filter @mtg-inventory/api catalog:import
+          fi
