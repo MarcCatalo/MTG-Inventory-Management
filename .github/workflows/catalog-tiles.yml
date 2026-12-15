@@ -1,0 +1,63 @@
+# Makes small WebP copies of card scans and uploads them to Cloudflare R2, so storefront
+# tiles load from our own image host instead of Scryfall's full-size scans.
+# Runs after every "Catalog import" run (nightly), and on demand from the Actions tab.
+# Each run handles up to TILE_LIMIT cards (stocked cards first, then newest releases), so
+# the first backfill of ~99k cards spreads over about five nights; after that only new or
+# re-scanned cards need copies.
+#
+# Setup (once): GitHub repo -> Settings -> Secrets and variables -> Actions -> add
+#   DATABASE_URL          (already used by Catalog import)
+#   R2_ACCOUNT_ID         Cloudflare account id (R2 overview page)
+#   R2_ACCESS_KEY_ID      R2 API token with Object Read & Write on the bucket
+#   R2_SECRET_ACCESS_KEY  that token's secret
+#   R2_BUCKET             bucket name, e.g. riftgate-images
+#   R2_PUBLIC_BASE_URL    the bucket's public address, e.g. https://images.example.com
+name: Catalog tile images
+
+on:
+  workflow_run:
+    workflows: ["Catalog import"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: catalog-tiles
+  cancel-in-progress: false
+
+jobs:
+  tiles:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Enable pnpm (version from package.json)
+        run: corepack enable
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Make and upload tile images
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+          R2_PUBLIC_BASE_URL: ${{ secrets.R2_PUBLIC_BASE_URL }}
+          TILE_LIMIT: "20000"
+          TILE_CONCURRENCY: "6"
+        run: |
+          if [ -z "$R2_BUCKET" ] || [ -z "$R2_PUBLIC_BASE_URL" ]; then
+            echo "::notice::R2 secrets are not set yet; skipping tile images."
+            exit 0
+          fi
+          pnpm --filter @mtg-inventory/api catalog:tiles

@@ -4,13 +4,20 @@ import type { CatalogCardSummary } from "@mtg-inventory/shared";
 export const TILE_IMAGE_SIZES = "(max-width: 600px) 45vw, 170px";
 
 /** Same candidates for the tile <img> and for preloading, so both resolve to the same file. */
-export function tileImageSrcSet(card: Pick<CatalogCardSummary, "imageSmall" | "imageNormal">): string {
+export function tileImageSrcSet(card: Pick<CatalogCardSummary, "imageSmall" | "imageNormal" | "imageTile">): string {
   return [
     card.imageSmall ? `${card.imageSmall} 146w` : null,
+    // Our own 336 px WebP copy: covers tiles on high-density screens at a fraction of "normal".
+    card.imageTile ? `${card.imageTile} 336w` : null,
     card.imageNormal ? `${card.imageNormal} 488w` : null,
   ]
     .filter(Boolean)
     .join(", ");
+}
+
+/** The tile's fallback src (browsers without srcset): our copy when it exists. */
+export function tileImageSrc(card: Pick<CatalogCardSummary, "imageSmall" | "imageNormal" | "imageTile">): string | null {
+  return card.imageTile ?? card.imageSmall ?? card.imageNormal;
 }
 
 /**
@@ -30,7 +37,7 @@ function saveDataOn(): boolean {
 export function preloadTileImages(cards: CatalogCardSummary[], count: number): void {
   if (typeof Image === "undefined" || saveDataOn()) return;
   for (const card of cards.slice(0, count)) {
-    const fallback = card.imageSmall ?? card.imageNormal;
+    const fallback = tileImageSrc(card);
     if (!fallback) continue;
     const image = new Image();
     image.decoding = "async";

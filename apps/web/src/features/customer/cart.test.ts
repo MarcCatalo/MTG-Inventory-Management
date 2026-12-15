@@ -87,6 +87,7 @@ describe("toCartItem", () => {
     rarity: "uncommon",
     imageSmall: "https://cards.scryfall.io/small/sol.jpg",
     imageNormal: "https://cards.scryfall.io/normal/sol.jpg",
+    imageTile: null,
     stockQty: 3,
     fromPricePhp: 250,
     optionCount: 1,

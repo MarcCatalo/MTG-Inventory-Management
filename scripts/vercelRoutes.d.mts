@@ -6,5 +6,5 @@ export interface VercelRoute {
   continue?: boolean;
 }
 
-export function buildContentSecurityPolicy(supabaseUrl: string): string;
-export function buildRoutes(supabaseUrl: string): VercelRoute[];
+export function buildContentSecurityPolicy(supabaseUrl: string, imageOrigin?: string | null): string;
+export function buildRoutes(supabaseUrl: string, imageOrigin?: string | null): VercelRoute[];

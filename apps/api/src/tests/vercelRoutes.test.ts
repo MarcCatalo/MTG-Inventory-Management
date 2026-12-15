@@ -23,6 +23,15 @@ describe("buildRoutes", () => {
     });
   });
 
+  it("allows images from the tile image host only when one is configured", () => {
+    const imgSrc = (r: Route[]) =>
+      r.find((route) => route.headers)?.headers?.["Content-Security-Policy"]?.split("; ").find((d) => d.startsWith("img-src"));
+    expect(imgSrc(routes)).toBe("img-src 'self' data: https://cards.scryfall.io https://svgs.scryfall.io");
+    expect(imgSrc(buildRoutes("https://x.supabase.co", "https://images.example.com") as Route[])).toBe(
+      "img-src 'self' data: https://cards.scryfall.io https://svgs.scryfall.io https://images.example.com",
+    );
+  });
+
   it("does not match API paths", () => {
     const pattern = new RegExp(headerRoute!.src!);
     expect(pattern.test("/api/catalog")).toBe(false);

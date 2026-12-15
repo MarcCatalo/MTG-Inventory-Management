@@ -106,6 +106,8 @@ export interface CatalogCardSummary {
   rarity: string;
   imageSmall: string | null;
   imageNormal: string | null;
+  /** 336 px WebP copy on our image host; null until made (or while the scan has changed since). */
+  imageTile: string | null;
   stockQty: number;
   /** Null when stockQty is 0. */
   fromPricePhp: number | null;

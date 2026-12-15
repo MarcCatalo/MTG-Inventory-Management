@@ -1,5 +1,9 @@
 import type { CatalogCardSummary } from "@mtg-inventory/shared";
 import { formatPhp } from "./cart";
+import { tileImageSrc, tileImageSrcSet } from "./catalogImages";
+
+/** Printing tiles are 3–4 across the detail panel (2 on phones). */
+const PRINTING_TILE_SIZES = "(max-width: 600px) 45vw, 150px";
 
 type PrintingTileProps = {
   printing: CatalogCardSummary;
@@ -16,7 +20,7 @@ export function PrintingTile({ printing, onSelect }: PrintingTileProps) {
       : printing.optionCount > 1
         ? `from ${formatPhp(printing.fromPricePhp)}`
         : formatPhp(printing.fromPricePhp);
-  const src = printing.imageSmall ?? printing.imageNormal;
+  const src = tileImageSrc(printing);
 
   return (
     <li>
@@ -31,7 +35,16 @@ export function PrintingTile({ printing, onSelect }: PrintingTileProps) {
         type="button"
       >
         {src ? (
-          <img alt="" decoding="async" height={204} loading="lazy" src={src} width={146} />
+          <img
+            alt=""
+            decoding="async"
+            height={204}
+            loading="lazy"
+            sizes={PRINTING_TILE_SIZES}
+            src={src}
+            srcSet={tileImageSrcSet(printing)}
+            width={146}
+          />
         ) : (
           <span className="printing-tile-noimage" />
         )}

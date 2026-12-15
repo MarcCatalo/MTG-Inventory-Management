@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import type { CatalogCardSummary } from "@mtg-inventory/shared";
 import { languageBadge, toCartItem, type CartItem } from "./cart";
-import { detailImageUrl, TILE_IMAGE_SIZES, tileImageSrcSet } from "./catalogImages";
+import { detailImageUrl, TILE_IMAGE_SIZES, tileImageSrc, tileImageSrcSet } from "./catalogImages";
 
 type CatalogTileProps = {
   card: CatalogCardSummary;
@@ -49,7 +49,7 @@ export function CatalogTile({ card, eager, priority = false, onOpen, onHover, on
   }
 
   const srcSet = tileImageSrcSet(card);
-  const src = card.imageSmall ?? card.imageNormal;
+  const src = tileImageSrc(card);
   const foreign = card.languages.map(languageBadge).find((badge) => badge !== null) ?? null;
 
   return (

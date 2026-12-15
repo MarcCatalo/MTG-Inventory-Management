@@ -15,6 +15,9 @@ const out = join(root, ".vercel", "output");
 const REGION = "sin1"; // Singapore, next to the Supabase ap-southeast-1 database
 // Same fallback as apps/web/src/app/auth.ts; the CSP must allow whatever the SPA talks to.
 const SUPABASE_URL = process.env.VITE_SUPABASE_URL || "https://lfznbseqxevhaadjmdzy.supabase.co";
+// Origin of the tile image copies on Cloudflare R2 (same host as R2_PUBLIC_BASE_URL), so the CSP
+// lets the storefront load them. Unset: tiles keep using Scryfall's scans only.
+const TILE_IMAGE_ORIGIN = process.env.TILE_IMAGE_ORIGIN ? new URL(process.env.TILE_IMAGE_ORIGIN).origin : null;
 
 rmSync(out, { recursive: true, force: true });
 
@@ -60,7 +63,7 @@ writeFileSync(
   JSON.stringify(
     {
       version: 3,
-      routes: buildRoutes(SUPABASE_URL),
+      routes: buildRoutes(SUPABASE_URL, TILE_IMAGE_ORIGIN),
       // Daily price refresh at 21:00 UTC (~5am PH), after TCGCSV's ~20:00 UTC
       // update. Vercel sends "Authorization: Bearer $CRON_SECRET".
       crons: [{ path: "/api/cron/refresh-prices", schedule: "0 21 * * *" }],

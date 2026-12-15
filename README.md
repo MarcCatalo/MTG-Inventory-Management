@@ -51,6 +51,25 @@ In the Vercel project: import this GitHub repo, keep the root directory as the r
 `ADMIN_EMAILS` to the admin email(s). Also set `CRON_SECRET` to a long random string: the build
 registers a daily cron (21:00 UTC, about 5am PH) that calls `/api/cron/refresh-prices` with it.
 
+## Card images (Cloudflare R2)
+
+Storefront tiles load small WebP copies (336 px wide) of Scryfall's scans from our own Cloudflare R2
+bucket, and fall back to Scryfall's scans for cards that don't have a copy yet. The
+**Catalog tile images** GitHub workflow makes the copies after each nightly catalog import:
+stocked cards first, then newest releases, up to 20,000 a night.
+
+One-time setup:
+1. In Cloudflare, create an R2 bucket (e.g. `riftgate-images`) and give it a public address:
+   a custom domain such as `images.<your domain>` (recommended), or the bucket's `r2.dev`
+   address (Cloudflare rate-limits that one, so it suits testing only).
+2. Create an R2 API token with **Object Read & Write** on that bucket.
+3. In GitHub (Settings -> Secrets and variables -> Actions) add `R2_ACCOUNT_ID`,
+   `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET` and `R2_PUBLIC_BASE_URL`
+   (the public address from step 1).
+4. In Vercel (Project -> Settings -> Environment Variables) add `TILE_IMAGE_ORIGIN` with the
+   same public address and redeploy, so the site's security policy allows those images.
+5. Run **Catalog tile images** once from the Actions tab, or wait for the nightly run.
+
 ## Pricing
 
 - Card data (search, prints, images, TCGplayer product ids) comes from Scryfall.

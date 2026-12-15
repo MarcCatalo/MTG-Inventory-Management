@@ -28,6 +28,7 @@ const solRing: CatalogCardSummary = {
   rarity: "uncommon",
   imageSmall: null,
   imageNormal: null,
+  imageTile: null,
   stockQty: 2,
   fromPricePhp: 150,
   optionCount: 1,

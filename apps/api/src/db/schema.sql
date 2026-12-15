@@ -153,6 +153,10 @@ CREATE TABLE IF NOT EXISTS catalog_cards (
   source TEXT NOT NULL DEFAULT 'scryfall_bulk',
   updated_at TEXT NOT NULL DEFAULT to_char(now() AT TIME ZONE 'utc', 'YYYY-MM-DD HH24:MI:SS')
 );
+-- Small WebP copy of image_normal hosted on Cloudflare R2, and the scan URL it was made from.
+-- The API only serves the copy while image_tile_source still equals image_normal.
+ALTER TABLE catalog_cards ADD COLUMN IF NOT EXISTS image_tile TEXT;
+ALTER TABLE catalog_cards ADD COLUMN IF NOT EXISTS image_tile_source TEXT;
 CREATE INDEX IF NOT EXISTS catalog_cards_name_trgm_idx ON catalog_cards USING GIN (name_search gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS catalog_cards_set_code_idx ON catalog_cards (set_code);
 CREATE INDEX IF NOT EXISTS catalog_cards_rarity_idx ON catalog_cards (rarity);

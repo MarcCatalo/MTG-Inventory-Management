@@ -20,6 +20,7 @@ const base: Omit<CatalogCardSummary, "scryfallId" | "name"> = {
   rarity: "uncommon",
   imageSmall: "https://cards.scryfall.io/small/x.jpg",
   imageNormal: "https://cards.scryfall.io/normal/x.jpg",
+  imageTile: null,
   stockQty: 2,
   fromPricePhp: 150,
   optionCount: 1,

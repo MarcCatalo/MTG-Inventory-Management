@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import type { CatalogCardSummary } from "@mtg-inventory/shared";
 import type { CartItem } from "./cart";
 import { formatPhp, languageBadge, toCartItem } from "./cart";
+import { tileImageSrc } from "./catalogImages";
 import { useCatalogCard } from "./useCatalog";
 
 type AddToCartModalProps = {
@@ -38,7 +39,7 @@ export function AddToCartModal({ printing, onAdd, onClose }: AddToCartModalProps
     };
   }, []);
 
-  const src = printing.imageNormal ?? printing.imageSmall;
+  const src = tileImageSrc(printing);
 
   // Portal to <body>: the page's entry animation uses a transform, which would trap a fixed overlay.
   return createPortal(

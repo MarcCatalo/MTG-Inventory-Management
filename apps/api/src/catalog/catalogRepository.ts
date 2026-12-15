@@ -124,6 +124,7 @@ const LOT_PRICE = "COALESCE(suggested_price_php, buy_price_php_per_copy)";
 const SUMMARY_COLUMNS = `
   c.scryfall_id, c.name, c.set_code, c.set_name, c.collector_number, c.rarity,
   c.image_small, c.image_normal,
+  CASE WHEN c.image_tile_source = c.image_normal THEN c.image_tile END AS image_tile,
   s.qty, s.from_price, s.options, s.conditions, s.finishes, s.languages, s.top_lot_id, s.top_lot_qty`;
 
 /** pg returns bigint/numeric aggregates as strings; PGlite may return numbers. */
@@ -138,6 +139,7 @@ interface SummaryRow {
   rarity: string;
   image_small: string | null;
   image_normal: string | null;
+  image_tile: string | null;
   qty: Numeric | null;
   from_price: Numeric | null;
   options: Numeric | null;
@@ -228,6 +230,7 @@ function toSummary(row: SummaryRow & GroupFields): CatalogCardSummary {
     rarity: row.rarity,
     imageSmall: row.image_small,
     imageNormal: row.image_normal,
+    imageTile: row.image_tile ?? null,
     stockQty,
     fromPricePhp,
     optionCount,

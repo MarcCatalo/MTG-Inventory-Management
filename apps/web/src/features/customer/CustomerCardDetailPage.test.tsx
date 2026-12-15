@@ -14,6 +14,7 @@ const summary: CatalogCardSummary = {
   rarity: "uncommon",
   imageSmall: null,
   imageNormal: "https://cards.scryfall.io/normal/sol.jpg",
+  imageTile: null,
   stockQty: 5,
   fromPricePhp: 150,
   optionCount: 2,
